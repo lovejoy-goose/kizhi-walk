@@ -1,0 +1,8 @@
+node_modules
+/dist/
+/base.glb
+/tex0
+/tex1
+/view.min.js
+/houses.json
+.DS_Store

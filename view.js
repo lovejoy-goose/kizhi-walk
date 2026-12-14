@@ -1,0 +1,242 @@
+import houses from './houses.json'
+import {locate,doorway} from './locations.mjs'
+import {meadow} from './meadow.mjs'
+let grass
+import {Water} from 'three/addons/objects/Water.js'
+import * as T from 'three'
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+const $=s=>document.querySelector(s),r=new T.WebGLRenderer({antialias:true,logarithmicDepthBuffer:true})
+document.body.appendChild(r.domElement)
+r.setPixelRatio(Math.min(1.6,devicePixelRatio))
+let scene=new T.Scene(),cam=new T.PerspectiveCamera(39,1,.045,24000),o=new OrbitControls(cam,r.domElement)
+scene.background=new T.Color(0xd5e5e6)
+scene.fog=new T.FogExp2(0xd5e5e6,.00055)
+o.maxPolarAngle=1.62;o.minDistance=4;o.maxDistance=14000;o.enableDamping=true
+let sun=new T.DirectionalLight(0xffefd7,2.52)
+sun.target.position.set(26,0,-62);sun.position.set(-49,113,-14)
+Object.assign(sun.shadow.camera,{left:-82,right:82,bottom:-82,top:82,near:1,far:300})
+sun.shadow.mapSize.set(2048,2048);sun.shadow.normalBias=.054;sun.shadow.bias=-.00015;sun.castShadow=true
+r.shadowMap.autoUpdate=false;r.shadowMap.needsUpdate=true;r.shadowMap.enabled=true;r.shadowMap.type=T.PCFSoftShadowMap
+scene.add(sun,sun.target)
+let normal=new Uint8Array(256*256*4)
+for(let i=0;i<65536;i++){
+ let x=i%256*.0245436926,y=(i>>8)*.0245436926
+ normal.set([128+8*Math.sin(13*x+7*y)+9*Math.cos(23*y-4*x)+4*Math.cos(51*x+39*y),128+11*Math.sin(16*y-2*x)+13*Math.cos(27*y+9*x)+7*Math.cos(82*y-9*x),253,255],i*4)
+}
+let tex=new T.DataTexture(normal,256,256);tex.wrapS=tex.wrapT=T.RepeatWrapping;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter;tex.generateMipmaps=true;tex.needsUpdate=true
+const water=new Water(new T.PlaneGeometry(20000,20000),{textureWidth:1024,textureHeight:768,waterNormals:tex,waterColor:0x235864,sunColor:0xffedcd,distortionScale:3.1,fog:true})
+water.rotation.x=-Math.PI/2;water.position.y=-4.3;water.material.uniforms.size.value=18;scene.add(water)
+const sky=new T.Mesh(new T.SphereGeometry(19500,48,32),new T.MeshBasicMaterial({side:T.BackSide,fog:false,vertexColors:true}))
+let fill=new T.HemisphereLight(0xe8efff,0xb6aba0,1.9);scene.add(fill,sky)
+function lighting(eve){
+ let c=new T.Color(),cols=[],pos=sky.geometry.attributes.position
+ for(let i=0;i<pos.count;i++){
+ c.set(eve?0xffba82:0xf6e9d1).lerp(new T.Color(eve?0x605e96:0x4c91c5),1-Math.exp(-Math.max(0,pos.getY(i)/19500)*6))
+ cols.push(c.r,c.g,c.b)}
+ sky.geometry.setAttribute('color',new T.Float32BufferAttribute(cols,3))
+ sun.position.set(...(eve?[-73,35,-9]:[-45,81,-134]))
+ sun.color.set(eve?0xffb36e:0xffecd4);sun.intensity=eve?3.05:3.32;fill.intensity=eve?1.28:1.88
+ scene.fog.color.set(eve?0xf9c8a9:0xe9edf0)
+ let u=water.material.uniforms;u.sunDirection.value.copy(sun.position).sub(sun.target.position).normalize();u.sunColor.value.copy(sun.color)
+ r.shadowMap.needsUpdate=true;o.dispatchEvent({type:'change'})
+}
+lighting(false)
+let eve=false;$('#light').onclick=()=>{eve=!eve;lighting(eve);$('#light').textContent=eve?'☀  День':'◒  Вечер'}
+
+let views=[[24,7.3,-63,-1,-.042,.155,125,70],[24,11,-63,-1,.39,.45,104,66],[25,17,-84,-1,.33,.68,36,49],[38,12,-40,-.6,.38,1,43,38],[15,14,-58,-1,.22,-.13,22,39],[25,0,-60,0,1,.001,96,123],[25,22,-84,-1,.18,.65,27,26],[-560,0,-1990,-1,2.7,.3,6490,3080]]
+import {world} from './walk.mjs'
+import data from './data.json'
+const terrain=data
+const buttons=[...document.querySelectorAll('nav button')],canvas=r.domElement,action=$('#action'),keys=new Set(),eye=1.61
+let model,land,art,dirty=true,walk=true,index=0,p={x:22,z:-84,y:2.95},heading=0,pitch=.2,drag=null,mode='',selected=0,bell=false
+const room=()=>p.x>11.8&&p.x<36&&Math.abs(p.z+84)<(p.x<20?8:Math.abs(p.x-25)<3.18?10:5)?1:p.x>29.37&&p.x<52.3&&Math.abs(p.z+40.5)<4.35?2:Math.abs(p.x-15.2)<3.12&&Math.abs(p.z+57.8)<3.13?3:0
+function mark(i){index=i;buttons.forEach((b,k)=>b.classList.toggle('on',i===k));dirty=true}
+function position(x,z,a,h,i,y){
+ keys.clear();walk=true;o.enabled=false;cam.fov=73;cam.updateProjectionMatrix()
+ p={x,z,y:y??land.level(x,z)};bell=i===2&&p.y>17;heading=a;pitch=h;mark(i)
+}
+views.push([25,15,-72,-107,13,26,80,48])
+function visit(h,out=false,upper=false){
+ let [x,z]=doorway(h,out)
+ position(x,z,h.angle-Math.PI/2,-.08,9,out?land.level(x,z):h.y+(upper?h.height:0))
+}
+const menu=$('#places'),search=$('#places input'),results=$('#results')
+function list(kind){
+ results.replaceChildren()
+ const rank=h=>h.kind==='Мельница'?0:h.source?1:2
+ for(let h of [...houses].sort((a,b)=>rank(a)-rank(b))){
+ if(kind&&kind!==h.kind||![h.name,h.district,h.kind].join(' ').toLowerCase().replaceAll('ё','е').includes(search.value.trim().toLowerCase().replaceAll('ё','е')))continue
+ let row=document.createElement('section'),title=document.createElement('strong'),meta=document.createElement('div')
+ title.textContent=h.name
+ meta.textContent=[h.district,h.accuracy,h.desc].filter(Boolean).join(' · ')
+ row.append(title,meta)
+ for(let [label,out] of [['К входу',true],['Внутрь',false]]){
+ let b=document.createElement('button');b.textContent=label;b.onclick=()=>{menu.close();visit(h,out)};row.append(b)}
+ if(h.source){let a=document.createElement('a');a.textContent='Музей ↗';a.href=h.source;a.target='_blank';a.rel='noopener';row.append(a)}
+ results.append(row)
+ }
+ if(!results.children.length)results.textContent='По этому запросу ничего не найдено'
+ results.scrollTop=0
+}
+search.oninput=()=>list()
+for(let [id,kind] of [['mills','Мельница'],['homes','Дом'],['all','']])$('#'+id).onclick=()=>{search.value='';list(kind)}
+function jump(i){
+ if(i===9){keys.clear();search.value='';list();menu.showModal();return}
+ if(i<5){
+ let points=[[22,-84,0,.24],[41.4,-40.5,0,.153],[15.2,-60.28,Math.PI/2,.22],[-8,-62.25,0,.035],[6,-69,-1.23,.25]]
+ position(...points[i],i)
+ }else{
+ walk=false;o.enabled=true;cam.fov=39;cam.updateProjectionMatrix();mark(i)
+ let [x,y,z,u,v,w,a,b]=views[[0,1,7,8][i-5]]
+ o.target.set(x,y,z);cam.position.set(u,v,w).normalize().multiplyScalar(Math.max(a/cam.aspect,b)/.69).add(o.target)
+ o.update()
+ }
+}
+buttons.forEach((b,i)=>b.onclick=()=>jump(i))
+o.addEventListener('change',()=>dirty=true)
+window.onresize=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(!walk)jump(index);dirty=true}
+window.onresize()
+const ray=new T.Raycaster(),pointer=new T.Vector2(),modal=()=>document.querySelector('dialog[open]')
+function show(k){
+ selected=(k+art.length)%art.length
+ let m=art[selected],d=m.userData,dlg=$('#art'),src=m.material.map.image,img=$('#art img')
+ const t=document.createElement('canvas');let a=t.getContext('2d')
+ let [x,y,w,h]=d.icon===106?[.24,.272,.475,.081]:d.icon===105?[.016,0,.984,.91]:[0,0,1,1]
+ t.width=src.width*w;t.height=src.height*h
+ a.drawImage(src,src.width*x,src.height*y,t.width,t.height,0,0,t.width,t.height)
+ img.src=t.toDataURL('image/jpeg',.94);img.alt=d.title
+ $('#art h2').textContent=d.title
+ $('#art div').textContent=(d.icon<=104?['Пророческий','Деисусный','Праздничный','Местный'][Math.floor((d.icon-1)/29)]+' ряд · ':'')+d.credit+' · '+(selected+1)+' / '+art.length
+ $('#art a').href=d.url
+ if(!dlg.open)dlg.showModal()
+ keys.clear()
+}
+$('#prev').onclick=()=>show(selected-1);$('#next').onclick=()=>show(selected+1)
+$('#gallery').onclick=()=>show(art.findIndex(m=>m.userData.icon===(walk&&room()===2?105:97)))
+$('#about').onclick=()=>$('#info').showModal()
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.parentElement.close())
+function down(e){
+ if(!walk)return
+ canvas.setPointerCapture(e.pointerId)
+ drag={x:e.clientX,y:e.clientY,a:heading,h:pitch,id:e.pointerId}
+}
+canvas.onpointerdown=down
+canvas.onpointermove=e=>{
+ if(!walk||!drag||e.pointerId!==drag.id)return
+ heading=drag.a-(e.clientX-drag.x)*.005
+ pitch=T.MathUtils.clamp(drag.h+(e.clientY-drag.y)*.005,-1.48,1.48);dirty=true
+}
+canvas.onpointerup=e=>{
+ if(walk&&drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6&&(room()===1||room()===2)){
+ pointer.set(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight)
+ ray.setFromCamera(pointer,cam);let hit=ray.intersectObjects(art,false)[0]
+ if(hit&&hit.distance<17&&((room()===1&&hit.object.userData.icon<105&&p.x>20)||(room()===2&&hit.object.userData.icon>=105&&p.x>39.8)))show(art.indexOf(hit.object))
+ }
+ drag=null
+}
+canvas.onpointercancel=()=>drag=null
+for(let b of document.querySelectorAll('[data-k]')){
+ b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.k)}
+ b.onlostpointercapture=()=>keys.delete(b.dataset.k)
+}
+window.onkeydown=e=>{
+ if(modal()){keys.clear();if($('#art').open&&['ArrowRight','ArrowLeft'].includes(e.code))show(selected+(e.code==='ArrowRight'?1:-1));return}
+ if(!walk)return
+ if(e.code.startsWith('Arrow'))e.preventDefault()
+ keys.add(e.code)
+}
+window.onkeyup=e=>keys.delete(e.code)
+window.onblur=()=>{keys.clear();drag=null}
+const map=$('#map'),ctx=map.getContext('2d')
+function mapPoint(x,z){return [(x+1830)/6.7,(z+4790)/6.7]}
+$('#mapbtn').onclick=()=>{
+ ctx.clearRect(0,0,map.width,map.height)
+ ctx.fillStyle='#b8c181';ctx.beginPath()
+ data.coast.forEach(([x,z])=>ctx.lineTo(...mapPoint(x,z)));ctx.closePath();ctx.fill()
+ ctx.save();ctx.clip();ctx.strokeStyle='#eee1b7';ctx.lineWidth=1.5
+ for(let line of data.road){ctx.beginPath();for(let [x,z] of line)ctx.lineTo(...mapPoint(x,z));ctx.stroke()}
+ ctx.restore()
+ for(let h of houses){let [x,z]=mapPoint(h.x,h.z),mill=h.kind==='Мельница',r=mill?4:1.6;ctx.fillStyle=mill?'#00ffde':'#633f28';ctx.fillRect(x-r,z-r,2*r,2*r)}
+ for(let [x,z,c,radius] of [[24,-62,'#ffb73e',10],...[walk?[p.x,p.z,'#ffffff',5]:[]].filter(a=>a.length)]){
+ ctx.fillStyle=c;ctx.strokeStyle='#243332';ctx.beginPath();ctx.arc(...mapPoint(x,z),radius,0,Math.PI*2);ctx.fill();ctx.stroke()}
+ ctx.fillStyle='#fff';ctx.font='18px system-ui';ctx.fillText('Погост',302,711);ctx.fillText('С ↑',20,32)
+ $('#atlas').showModal()
+}
+map.onclick=e=>{
+ let b=map.getBoundingClientRect(),x=(e.clientX-b.left)*410/b.width*6.7-1830,z=(e.clientY-b.top)*850/b.height*6.7-4790
+ if(Math.hypot(x-24,z+62)<68){jump(3);$('#atlas').close();return}
+ let close=houses.map(h=>[h,Math.hypot(h.x-x,h.z-z)]).sort((a,b)=>a[1]-b[1])[0]
+ if(close[1]<27){visit(close[0],true);$('#atlas').close();return}
+ for(let i=0;i<350;i++){
+ let u=x+Math.sqrt(i)*1.6*Math.cos(i*2.4),v=z+Math.sqrt(i)*1.6*Math.sin(i*2.4),h=land.ground(u,v)
+ if(h!==null&&!land.blocked(u,v,h)){position(u,v,Math.atan2(-62-v,24-u),0,4);$('#atlas').close();return}
+ }
+}
+function context(){
+ let k=room(),dist=(x,z)=>Math.hypot(x-p.x,z-p.z),m=!walk?'orbit':bell?'top':k===1?'a':k===2?'b':k===3?'tower':dist(10,-84)<12?'enterA':dist(25,-40.5)<8?'enterB':dist(15,-58)<7?'enterT':'walk'
+ let near=walk&&locate(houses,p.x,p.z),upper=near&&p.y>near.h.y+2
+ if(near)m='house'+near.h.i+(near.inside?(upper?'up':'in'):'out')
+ if(m===mode)return;mode=m
+ $('#keys').hidden=$('#dot').hidden=!walk
+ let floor=$('#floor')
+ floor.hidden=!(near?.inside&&near.h.floors===2)
+ if(near){
+ let {h,inside}=near
+ $('#location').textContent=h.name+(floor.hidden?'':upper?' · 2 этаж':' · 1 этаж')
+ floor.textContent=upper?'На первый этаж':'На второй этаж';floor.onclick=()=>visit(h,false,!upper)
+ action.textContent=inside?'Выйти':'Войти';action.onclick=()=>visit(h,inside)
+ $('#tip').textContent=h.accuracy+' · WASD или стрелки · тяните для обзора'
+ return
+ }
+ let [name,label,f]={
+ a:['Преображенская церковь','На крыльцо',()=>position(10,-84,Math.PI/2,-.18,4)],
+ b:['Покровская церковь','К выходу',()=>position(28.87,-40.5,Math.PI,-.25,4)],
+ tower:['Колокольня','На звонницу',()=>position(16.6,-57.75,-1.24,-.1,2,18.01)],
+ top:['Звонница','Спуститься',()=>position(15.2,-63,-Math.PI/2,0,4)],
+ enterA:['У Преображенской','Войти',()=>jump(0)],enterB:['У Покровской','Войти',()=>jump(1)],enterT:['У колокольни','Войти',()=>jump(2)],
+ walk:['Прогулка','К погосту',()=>jump(3)],orbit:['Обзор острова','Идти пешком',()=>jump(4)]
+ }[m]
+ $('#location').textContent=name;action.textContent=label;action.onclick=f
+ $('#tip').textContent=!walk?'Вращайте мышью · приближайте колёсиком':bell?'Поверните камеру, чтобы осмотреть остров':k===1||k===2?'Нажмите на икону · WASD или стрелки — идти · тяните для обзора':'WASD или стрелки — идти · тяните для обзора · Shift — быстрее'
+}
+const active=(...s)=>+s.some(k=>keys.has(k))
+let last=0
+function frame(t){
+ let dt=Math.min(.06,(t-last)*.001);last=t
+ if(walk){
+ if(keys.size&&!modal()){
+ let f=active('KeyW','ArrowUp')-active('KeyS','ArrowDown'),s=active('KeyD','ArrowRight')-active('KeyA','ArrowLeft'),v=dt*(active('ShiftLeft','ShiftRight')?7:2.5)/Math.max(1,Math.hypot(f,s))
+ heading+=(active('KeyE')-active('KeyQ'))*dt*1.65
+ if(!bell)land.move(p,v*(Math.cos(heading)*f-Math.sin(heading)*s),v*(Math.sin(heading)*f+Math.cos(heading)*s))
+ dirty=true
+ }
+ cam.position.set(p.x,p.y+eye,p.z);cam.rotation.set(pitch,-heading-Math.PI/2,0,'YXZ')
+ }else {o.update();cam.position.y=Math.max(cam.position.y,(land.ground(cam.position.x,cam.position.z)??-4.3)+.65)}
+ if(!dirty)return
+ dirty=false;context()
+ let l=walk?0:o.getDistance(),indoors=walk&&(room()||locate(houses,p.x,p.z)?.inside)&&!bell
+ grass(p.x,p.z,walk&&!indoors&&!bell)
+ fill.intensity=indoors?(eve?2.45:3.05):(eve?1.28:1.88)
+ scene.fog.density=.00052*Math.min(1,145/Math.max(1,l))
+ let shadows=l<430&&Math.hypot(cam.position.x-26,cam.position.z+62)<500
+ if(sun.castShadow!==shadows){sun.castShadow=shadows;r.shadowMap.needsUpdate=true}
+ water.visible=!indoors&&l<530;model.children[8].visible=!water.visible
+ r.render(scene,cam)
+}
+async function load(){
+ let el=$('#model'),txt=el.textContent,parts=[]
+ for(let i=0;i<txt.length;i+=262144){
+ let chunk=atob(txt.slice(i,i+262144)),b=new Uint8Array(chunk.length)
+ for(let k=0;k<b.length;k++)b[k]=chunk.charCodeAt(k)
+ parts.push(b)}
+ let data=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));el.remove();parts=[];txt=null
+ let buf=await new Response(data).arrayBuffer()
+ $('#status').textContent='Кижи　·　Подготовка маршрутов и интерьеров…'
+ model=(await new GLTFLoader().parseAsync(buf,'')).scene
+ model.traverse(m=>{if(m.isMesh&&!m.userData.icon){m.castShadow=true;m.receiveShadow=true}})
+ art=model.children.filter(m=>m.userData.icon).sort((a,b)=>a.userData.icon-b.userData.icon)
+ land=world(model.children,houses);scene.add(model);grass=meadow(scene,land,houses,terrain)
+ jump(8);$('#status').remove();r.setAnimationLoop(frame)
+}
+load().catch(e=>$('#status').textContent=String(e))

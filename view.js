@@ -1,3 +1,4 @@
+import {atlas} from './atlas.mjs'
 import houses from './houses.json'
 import {locate,doorway} from './locations.mjs'
 import {meadow} from './meadow.mjs'
@@ -148,31 +149,7 @@ window.onkeydown=e=>{
 }
 window.onkeyup=e=>keys.delete(e.code)
 window.onblur=()=>{keys.clear();drag=null}
-const map=$('#map'),ctx=map.getContext('2d')
-function mapPoint(x,z){return [(x+1830)/6.7,(z+4790)/6.7]}
-$('#mapbtn').onclick=()=>{
- ctx.clearRect(0,0,map.width,map.height)
- ctx.fillStyle='#b8c181';ctx.beginPath()
- data.coast.forEach(([x,z])=>ctx.lineTo(...mapPoint(x,z)));ctx.closePath();ctx.fill()
- ctx.save();ctx.clip();ctx.strokeStyle='#eee1b7';ctx.lineWidth=1.5
- for(let line of data.road){ctx.beginPath();for(let [x,z] of line)ctx.lineTo(...mapPoint(x,z));ctx.stroke()}
- ctx.restore()
- for(let h of houses){let [x,z]=mapPoint(h.x,h.z),mill=h.kind==='Мельница',r=mill?4:1.6;ctx.fillStyle=mill?'#00ffde':'#633f28';ctx.fillRect(x-r,z-r,2*r,2*r)}
- for(let [x,z,c,radius] of [[24,-62,'#ffb73e',10],...[walk?[p.x,p.z,'#ffffff',5]:[]].filter(a=>a.length)]){
- ctx.fillStyle=c;ctx.strokeStyle='#243332';ctx.beginPath();ctx.arc(...mapPoint(x,z),radius,0,Math.PI*2);ctx.fill();ctx.stroke()}
- ctx.fillStyle='#fff';ctx.font='18px system-ui';ctx.fillText('Погост',302,711);ctx.fillText('С ↑',20,32)
- $('#atlas').showModal()
-}
-map.onclick=e=>{
- let b=map.getBoundingClientRect(),x=(e.clientX-b.left)*410/b.width*6.7-1830,z=(e.clientY-b.top)*850/b.height*6.7-4790
- if(Math.hypot(x-24,z+62)<68){jump(3);$('#atlas').close();return}
- let close=houses.map(h=>[h,Math.hypot(h.x-x,h.z-z)]).sort((a,b)=>a[1]-b[1])[0]
- if(close[1]<27){visit(close[0],true);$('#atlas').close();return}
- for(let i=0;i<350;i++){
- let u=x+Math.sqrt(i)*1.6*Math.cos(i*2.4),v=z+Math.sqrt(i)*1.6*Math.sin(i*2.4),h=land.ground(u,v)
- if(h!==null&&!land.blocked(u,v,h)){position(u,v,Math.atan2(-62-v,24-u),0,4);$('#atlas').close();return}
- }
-}
+atlas({houses,data,jump,visit,position,state:()=>({walk,p,heading,land,keys})})
 function context(){
  let k=room(),dist=(x,z)=>Math.hypot(x-p.x,z-p.z),m=!walk?'orbit':bell?'top':k===1?'a':k===2?'b':k===3?'tower':dist(10,-84)<12?'enterA':dist(25,-40.5)<8?'enterB':dist(15,-58)<7?'enterT':'walk'
  let near=walk&&locate(houses,p.x,p.z),upper=near&&p.y>near.h.y+2

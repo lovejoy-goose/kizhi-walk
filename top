@@ -20,6 +20,13 @@ dialog img{max-width:100%;max-height:58vh;object-fit:contain;display:block;margi
 @media(max-height:500px){#keys{bottom:76px}#tip{display:none}nav{bottom:29px}header{display:none}}
 #places{width:600px}#places input{width:100%;padding:11px;border:0;border-radius:9px;font:inherit}#results{height:51vh;overflow:auto;text-align:left}#results section{padding:12px 4px;border-bottom:1px solid #fff3;line-height:1.45}#results div{font-size:13px;color:#d0dccf;margin:6px 0}#results a{color:#ffdf9a}#location{max-width:min(42vw,340px)}#places button{touch-action:manipulation}
 @media(max-width:1050px){#tip{bottom:141px}#keys{bottom:150px}}@media(max-width:520px){#tip{display:none}nav button{padding:6px 7px}#ctrl button{padding:6px}#location{font-size:12px}}
+#atlas{padding:10px;width:min(96vw,calc(85vh - 90px),560px);min-width:min(94vw,345px);max-width:96vw;overflow:auto}
+#chart{position:relative;container-type:inline-size}
+#chart canvas{width:100%;height:auto;max-height:none;touch-action:manipulation}
+#pins button{position:absolute;margin:0;transform:translateY(-50%);width:36%;height:8.2%;background:#102e32f7;border:1px solid #fff4;padding:0;border-radius:10px;font:600 3.35cqw system-ui;box-shadow:0 2px 6px #122b3033;touch-action:manipulation}
+#pins button:hover,#pins button:focus-visible{background:#25504d;outline:2px solid #ffe3a3}
+.scales{display:flex;align-items:center;margin-bottom:6px}.scales button{margin:2px;flex:1;padding:8px;font-size:14px}.scales button[aria-pressed=true]{background:#ffdf9a;color:#153a33}.scales button:last-child{flex:0 0 36px;font-size:22px;padding:3px}
+#here,#hint{font:13px system-ui;margin:6px 0 0}#here{color:#ffbfac}
 </style>
 <header><small>ОНЕЖСКОЕ ОЗЕРО</small><h1>Кижи</h1><div id="location"></div></header>
 <div id="ctrl"><button id="mapbtn">Карта</button><button id="light">Вечер</button><button id="about">Справка</button></div>
@@ -31,7 +38,9 @@ dialog img{max-width:100%;max-height:58vh;object-fit:contain;display:block;margi
 <div id="status">Кижи　·　Загрузка острова и икон…</div>
 <dialog id="places"><h2>Дома и мельницы</h2><input placeholder="Название, деревня или тип постройки" type="search" aria-label="Поиск"><button id="mills">Мельницы</button><button id="homes">Дома</button><button id="all">Все</button><div id="results"></div><button data-close>Закрыть</button></dialog>
 <dialog id="art"><img alt=""><h2></h2><div></div><p><a target="_blank" rel="noopener">Открыть источник ↗</a></p><button id="prev">←</button><button data-close>Закрыть</button><button id="next">→</button></dialog>
-<dialog id="atlas"><h2>Выберите место на острове</h2><canvas width="410" height="850" id="map"></canvas><p>Север вверху · погост отмечен золотым, мельницы бирюзовым</p><button data-close>Закрыть</button></dialog>
+<dialog id="atlas" aria-label="Карта острова"><div class="scales"><button data-scale>Остров</button><button data-scale>Юг</button><button data-scale>Погост</button><button data-close aria-label="Закрыть карту">×</button></div>
+<div id="chart"><canvas width="1000" height="1120" id="map"></canvas><div id="pins"></div></div>
+<div id="here">Красная стрелка — вы</div><div id="hint"></div></dialog>
 <dialog id="info"><h2>Кижи · Прогулка</h2>
 <p>Идите клавишами WASD или стрелками. Удерживайте Shift для ускорения. Поворачивайтесь движением мыши с зажатой кнопкой или пальцем. Клавиши Q и E тоже поворачивают камеру. На экране есть кнопки движения.</p>
 <p>В Преображенскую поднимайтесь по боковой лестнице западного крыльца, на площадке поверните к двери. У Покровской вход с запада. В колокольне нажмите «На звонницу». Кнопки внизу переносят сразу внутрь. Для дальних прогулок выберите точку на карте. В режиме обзора объект можно вращать и приближать колёсиком.</p>

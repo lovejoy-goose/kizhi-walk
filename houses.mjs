@@ -21,18 +21,36 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  if(rating(-1)<rating(1)){a+=P;c=-c;s=-s}
  let run=Math.max(1.7,Math.min(5.2,1.3+(y-ground(...pt(0,B+1.8)))*1.45))
  if(!inside(...pt(0,B+run+.25)))run=1.28
- let base=ground(...pt(0,B+run)),steps=Math.max(3,Math.ceil(Math.abs(y-base)/.165),Math.ceil(run/.42))
- h.y=y;h.c=c;h.s=s;h.angle=a;h.run=run;h.base=base;h.blocks=[];h.height=H
+ let base=ground(...pt(0,B+run))
+ h.y=y;h.c=c;h.s=s;h.angle=a;h.run=run;h.base=base;h.supports=[];h.blocks=[];h.height=H
  function at(level){local(x,z,a);up(y+level*H)}
  let level=0
  function solid(u,v,w,d){h.blocks.push([u,v,w,d,level])}
  let tint=[0x426760,0x535f74,0x8e4632,0x587553,0x346878][i%5],cloth=[0xa74532,0x315960,0x495f42,0x85523c,0x365877][i%5]
  at(0)
  let dep=y-Math.min(...elev)+.12
+ if(Math.min(...elev)<=-4.15)dep=Math.max(dep,y+4.65)
  box(0,-dep,0,L-.11,dep-.02,W-.11,oak)
- for(let k=0;k<steps;k++){
- let t=(k+.5)/steps,bh=(base-y)*t
- box(0,bh-.145,B+t*run,1.72,.145,run/steps+.015,board)
+ // Seat each support on the lowest point of its own footprint.
+ function footing(u,v,w,d){
+ let lo=Infinity
+ for(let du of [-w/2,0,w/2])for(let dv of [-d/2,0,d/2])lo=Math.min(lo,ground(...pt(u+du,v+dv))-y)
+ return lo-.075
+ }
+ function support(u,v,top,w=.16){
+ let bottom=footing(u,v,w,w)
+ h.supports.push([u,v,w,top])
+ box(u,bottom,v,w,top-bottom,w,oak)
+ }
+ {
+ // The top tread doubles as a landing. Close the risers on the downhill side.
+ const n=i===1?3:Math.max(3,Math.ceil((y-base)/.175)),depth=i===1?.37:Math.min(.36,run/n),width=i===1?2.16:1.72
+ for(let j=0;j<n;j++){
+ let far=run-(n-1-j)*depth,near=j?far-depth:0,len=far-near,v=B+(far+near)/2
+ let top=(base-y)*j/n,bottom=Math.min(top-.09,footing(0,v,width,len))
+ box(0,bottom,v,width-.075,top-.066-bottom,len,oak)
+ box(0,top-.066,v,width,.066,len+.018,board)
+ }
  }
  function wall(u,v,len,rot,door=false,external=false){
  let w=door?1.38:0
@@ -71,7 +89,7 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  const piece=(d,y,w,h,t,col,f=0)=>box(u+(rot?side*f:d),yy+y,v+(rot?d:side*f),rot?t:w,h,rot?w:t,col)
  for(let sign of [-1,1]){
  piece(sign*.52,-.08,.114,1.56,.36,trim)
- if(shutters){
+ if(shutters&&!(i===1&&rot&&side>0)){
  piece(sign*.79,.01,.42,1.32,.08,trim,.202)
  piece(sign*.79,.12,.29,.45,.04,shade,.251)
  piece(sign*.79,.73,.29,.46,.04,shade,.251)
@@ -93,7 +111,8 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  let centers=[]
  if(rot){
  let n=side===-1?count:Math.min(count,3)
- if(i===1)centers=level?[-5.7,-1.7,2,4.87,7.7]:[2,4.87,7.7]
+ if(i===1&&side>0)centers=level?[-6.4,.15,1.8,3.45,5.1,6.75,8.4]:[]
+ else if(i===1)centers=level?[-5.7,-1.7,2,4.87,7.7]:[2,4.87,7.7]
  else if(i===13)centers=[1.1,3.8,6.45]
  else if(i===47)centers=[-.6,1.55,3.7,5.85]
  else if(i===37&&!level)centers=[-3.4,3.4]
@@ -101,6 +120,10 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  else centers=Array.from({length:n},(_,k)=>(k-(n-1)/2)*Math.min(2.58,(len-2.25)/(n-1)))
  }else{
  let n=L>17?3:L>13?2:1
+ if(i===1&&side===1){
+ for(let sign of [-1,1])for(let t of [3.6,6.65,9.7])centers.push(sign*t)
+ n=0
+ }
  for(let k=0;k<n;k++)for(let sign of [-1,1])centers.push(sign*(1.97+k*(b-3.23)/Math.max(n-1,1)))
  if(side<0&&[1,13,47,74].includes(i))centers=[-b*.53,b*.53]
  }
@@ -285,7 +308,8 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  if(home||temple){
  for(let j=temple?0:-1;j<=(temple?0:1);j++)pane(A*k,j*Math.min(2.42,B*.59),true)
  for(let j of [-1,1])pane(j*A*.7,k*B)
- }else if(L>4.4){pane(k*L*.27,-B)}
+ }else if([3,20,25].includes(i)){if(k===1)pane(A,0,true)}
+ else if(L>4.4&&!h.source){pane(k*L*.27,-B)}
  if(fancy)for(let j of [-1,1])box(A*k,0,B*j,.25,H,.28,oak)
  }
  if(fancy)for(let j=-Math.floor(A/2);j<=A/2;j++)box(j*1.86,H-.26,0,.18,.21,W,oak)
@@ -373,27 +397,32 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  }
  at(0)
  let e=H*floors,rise=Math.min(4.37,W*.398),offset=[1,6,47,74].includes(i)?B*.29:0
- if(i===36||i===35)hipRoof(0,e,0,L+.94,W+1.13,rise)
+ if([35,36,94].includes(i))hipRoof(0,e,0,L+.94,W+1.13,rise)
  else{
  prism([[-B,0],[-offset,rise],[B,0]],L,wood,0,e,0,P/2)
  for(let sign of [-1,1]){
  let span=B-sign*offset,angle=Math.atan2(rise,span),n=fancy?Math.ceil(L/.42):1
- for(let j=0;j<n;j++)box((j+.5-n/2)*(L+.91)/n,e+rise*.5,offset+sign*span*.5,(L+.91)/n,.165,Math.hypot(span,rise)+1.15,[0x71604f,0x6a5849,0x80715e][(i+j)%3],0,sign*angle)
+ for(let j=0;j<n;j++)box((j+.5-n/2)*(L+(i===1?3.5:.91))/n,e+rise*.5,offset+sign*span*.5,(L+(i===1?3.5:.91))/n,.165,Math.hypot(span,rise)+1.15,[0x71604f,0x6a5849,0x80715e][(i+j)%3],0,sign*angle)
  }
- box(0,e+rise+.08,offset,L+1.18,.19,.2,oak)
+ box(0,e+rise+.08,offset,L+(i===1?3.72:1.18),.19,.2,oak)
+ }
+ // Spring points and trim share the coordinates of the supporting posts.
+ function arch(x,z,r,y,h,front=false){
+ const point=t=>[x+(front?r*C(t):0),y+h*S(t),z+(front?0:r*C(t))]
+ for(let j=0;j<16;j++)rod(...point(j*P/16),...point((j+1)*P/16),.079,trim)
  }
  if(home){
  // The two ends have separate bargeboards, log courses and ridge extensions.
- if(i!==35&&i!==36)for(let sign of [-1,1]){
+ if(![35,36,94].includes(i))for(let sign of [-1,1]){
  for(let k=1;k<rise/.26;k++){
  let t=k*.26/rise
  beam(sign*A,e+k*.26,offset*t,W*(1-t)+.2,P/2,shade,.143)
  }
  for(let side of [-1,1]){
  let span=B-side*offset,angle=Math.atan2(rise,span)
- box(sign*(A+.49),e+rise*.5-.16,offset+side*span*.5,.12,.23,Math.hypot(span,rise)+1.23,trim,0,side*angle)
+ box(sign*(A+(i===1?1.75:.49)),e+rise*.5-.16,offset+side*span*.5,.12,.23,Math.hypot(span,rise)+1.23,trim,0,side*angle)
  }
- box(sign*(A+.55),e+rise-.68,offset,.12,.84,.17,trim)
+ box(sign*(A+(i===1?1.79:.55)),e+rise-.68,offset,.12,.84,.17,trim)
  }
  if(loft===1){
  let tx=-A-.71,tz=i===1?4.7:offset
@@ -403,10 +432,13 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  for(let k of [-1,1]){
  box(tx,e+1.04,tz+k*1.36,1.38,.11,.11,trim)
  if(i!==79){
- box(tx-.65,e+.28,tz+k*1.3,.12,2.14,.12,trim)
- box(tx,e+2.36,tz+k*.88,2.12,.14,2.39,roof,0,k*.67)
- rod(tx-.99,e+2.33,tz+k*1.76,tx-.99,e+3.72,tz,.074,trim)
- rod(tx-.65,e+1.86,tz+k*1.3,tx-.65,e+2.34,tz+k*.75,.065,trim)
+ const span=1.79,peak=e+3.46,fall=1.36
+ const postTop=peak-fall*1.3/span
+ box(tx-.65,e+.26,tz+k*1.3,.14,postTop-e-.26,.14,trim)
+ box(tx,peak-fall/2-.07,tz+k*span/2,2.12,.14,Math.hypot(span,fall),roof,0,k*Math.atan2(fall,span))
+ rod(tx-1.06,peak-fall,tz+k*span,tx-1.06,peak,tz,.084,trim)
+ if(k===1)arch(tx-.65,tz,1.3,e+1.83,1.15)
+ if(k===1)box(tx-.65,e+2.94,tz,.14,.52,.14,trim)
  }
  rod(-A-.08,e-.55,tz+k*.99,tx-.62,e+.12,tz+k*.99,.087,wood)
  }
@@ -419,26 +451,60 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  box(0,e-.08,B-1.6,d*2,top-e,3.35,shade)
  prism([[-d,0],[0,1.55],[d,0]],3.9,shade,0,top,B-1.57)
  for(let s of [-1,1]){
- add(new T.BoxGeometry(Math.hypot(d,1.55)+.56,.15,4.6).rotateZ(-s*Math.atan2(1.55,d)),roof,s*d*.5,top+.78,B-1.5)
+ add(new T.BoxGeometry(Math.hypot(d,1.55)+.56,.15,i===1?5.84:4.6).rotateZ(-s*Math.atan2(1.55,d)),roof,s*d*.5,top+.78,B-(i===1?.96:1.5))
  box(s*.77,top-1.87,B+.17,1.13,1.44,.14,black)
  sash(s*.77,B+.21,false,1,top-1.88)
  }
  }
- if([1,5,13,33,34,37,47,74,79].includes(i)){
- const runBack=Math.min(8,L*.4),side=i===1?-1:1,tx=side*A*.46
- const slope=Math.atan2(H,runBack)
- for(let k=-3;k<=3;k++)box(tx+.36*k,H*.5-.1,-B-runBack/2,.35,.13,Math.hypot(H,runBack)+.25,board,0,-slope)
- for(let k of [.25,.55,.88])for(let s of [-1,1])box(tx+s,-.35,-B-runBack*(1-k),.19,H*k+.28,.2,oak)
+ if(i===1){
+ const face=A+1.4
+ box(A+.68,e+.02,4,1.52,.17,4.68,oak)
+ for(let z of [1.73,2.84,5.16,6.27]){
+ let height=rise*(1-Math.abs(z-offset)/(B-Math.sign(z-offset)*offset))
+ box(face,e+.16,z,.15,height-.16,.15,trim)
+ rod(A,e-.99,z,face,e+.09,z,.09,wood)
+ }
+ arch(face,4,1.16,e+1.97,.78)
+ for(let k of [-1,1]){
+ arch(face,4+k*1.715,.555,e+1.86,.52)
+ box(A+.68,e+1.02,4+k*2.27,1.5,.12,.12,trim)
+ }
+ box(face,e+1.02,4,.13,.12,4.62,trim)
+ for(let j=-10;j<=10;j++)box(face,e+.17,4+j*.216,.08,.91,.08,trim)
+ // Cart ramp on the three-arch end.
+ const z=-2.72,len=5.15,end=footing(A+len,z,.4,2.55),fall=H-end
+ for(let k=-6;k<=6;k++)box(A+.23,H,z+k*.2,.12,2+.47*Math.sqrt(1-(k/6)**2),.195,board)
+ for(let k of [-1,1]){
+ box(A+.32,H,z+k*1.35,.17,2.61,.16,oak)
+ rod(A,H,z+k*1.19,A+len,end,z+k*1.19,.14,oak)
+ for(let t of [.09,.35,.64,.89])support(A+len*t,z+k*1.19,H-fall*t,.21)
+ }
+ for(let j=0;j<36;j++){
+ let t=(j+.5)/36
+ add(new T.BoxGeometry(Math.hypot(len,fall)/36,.14,2.52).rotateZ(-Math.atan2(fall,len)),j%3?board:wood,A+len*t,H-fall*t,z)
+ }
+ }
+ if([5,13,33,34,37,47,74,79].includes(i)){
+ const runBack=Math.min(8,L*.4),tx=A*.46
+ const toe=footing(tx,-B-runBack,2.52,.3),fall=H-toe,slope=Math.atan2(fall,runBack)
+ for(let k=-3;k<=3;k++)box(tx+.36*k,(H+toe)*.5-.1,-B-runBack/2,.35,.13,Math.hypot(fall,runBack)+.25,board,0,-slope)
+ for(let k of [.25,.55,.88])for(let s of [-1,1])support(tx+s,-B-runBack*(1-k),toe+fall*k-.09,.19)
  box(tx,H,-B-.18,2.79,2.55,.14,oak)
  for(let j=-5;j<=5;j++)box(tx+j*.233,H,-B-.28,.22,2.32,.08,board)
  }
- if([1,5,34,42,47,74,79,94].includes(i)){
- let ph=[1,47].includes(i)?H-.42:2.55
+ if([5,34,42,74,79,94].includes(i)){
+ const ph=2.55,front=B+run*.82
+ box(0,ph-.14,front,2.38,.16,.17,oak)
  for(let s of [-1,1]){
- box(s*1.06,-.12,B+run*.82,.14,ph+.12,.14,wood)
+ support(s*1.06,front,ph-.12)
+ box(s*1.06,ph-.04,(front+B)*.5,.15,.13,front-B+.16,wood)
  add(new T.BoxGeometry(1.72,.12,run+1).rotateZ(-s*.5),roof,s*.69,ph+.34,B+run*.43)
- rod(s*1.06,ph-.71,B+run*.82,s*.46,ph+.19,B+run*.82,.065,trim)
+ rod(s*1.06,ph-.71,front,s*.46,ph-.08,front,.065,trim)
  }
+ }
+ if(i===47){
+ for(let s of [-1,1])for(let v of [.42,1.52])support(s*1.06,B+v,H-.14)
+ box(0,H-.14,B+1.36,2.42,.17,.65,board)
  }
  if([1,4,5,35,36,37,42,74,79,94].includes(i)){
  let cap=e+rise+.64
@@ -454,18 +520,75 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  }
  if([1,13,47].includes(i)){
  for(let sign of [-1,1]){
- let start=-B*.24,end=B+1
+ let start=i===1&&sign>0?-1.24:-B*.24,end=B+1
  box(A*sign+sign*.51,H-.14,(start+end)/2,1.18,.17,end-start,board)
  box((A+.51)*sign,H+.76,start,1.16,.13,.13,wood)
  for(let t of [0,.45,.83])rod(A*sign,H-1.11,start+t*(end-start),(A+.97)*sign,H-.12,start+t*(end-start),.083,wood)
  box(A*sign+sign*1.06,H+.76,(start+end)/2,.12,.13,end-start,wood)
  for(let j=start;j<=end;j+=.4)box((A+1.06)*sign,H,j,.07,.83,.082,cream)
  }
- for(let t of [-1,1])for(let q of [.32,.72])rod(t*A*q,H-1.25,B+.14,t*A*q,H-.12,B+1.03,.095,wood)
- box(0,H-.14,B+.54,L+2.25,.17,1.16,board);box(0,H+.77,B+1.06,L+2.25,.11,.13,wood)
- for(let j=-A-1;j<A+1;j+=.55)box(j,H,B+1.06,.083,.8,.084,cream)
+ const central=i===1?2.17:0
+ function rail(x0,z0,x1,z1,Y=H){
+ let width=Math.abs(x1-x0),depth=Math.abs(z1-z0),n=Math.ceil((width+depth)/.32)
+ box((x0+x1)/2,Y+.77,(z0+z1)/2,width+.11,.11,depth+.11,wood)
+ box((x0+x1)/2,Y+.05,(z0+z1)/2,width+.09,.07,depth+.09,board)
+ for(let k=0;k<=n;k++){
+ let u=x0+(x1-x0)*k/n,v=z0+(z1-z0)*k/n
+ box(u,Y+.025,v,.075,.79,.075,trim)
+ if(i===1)cyl(u,Y+.24,v,.073,.19,trim,.044,6)
  }
- if(temple){
+ }
+ for(let sign of [-1,1]){
+ let braces=i===1?[2.36,5.12,8.17,11.02]:[A*.32,A*.72]
+ for(let u of braces)rod(sign*u,H-1.23,B+.09,sign*u,H-.10,B+1.02,.087,wood)
+ let limit=A+1.12
+ box(sign*(limit+central)/2,H-.14,B+.54,limit-central,.17,1.16,board)
+ rail(sign*central,B+1.06,sign*limit,B+1.06)
+ }
+ if(i===1){
+ rail(-central,B+1.71,central,B+1.71,e+.08)
+ arch(0,B+1.63,2.08,e+2.33,1.48,true)
+ for(let k of [-1,1]){
+ rail(k*central,B+.1,k*central,B+1.71,e+.08)
+ box(k*2.08,e+.05,B+1.63,.18,rise*.79,.19,trim)
+ }
+ // The entrance sits below a projection of the gallery, without freestanding posts.
+ box(0,H-.14,B+.87,central*2,.17,1.82,board)
+ box(0,H-.27,B+1.64,central*2,.14,.18,oak)
+ rail(-central,B+1.71,central,B+1.71)
+ for(let s of [-1,1]){
+ rail(s*central,B+1.06,s*central,B+1.71)
+ box(s*(central-.09),H-.265,B+.88,.18,.14,1.73,oak)
+ box(s*(central-.09),H+.03,B+1.63,.15,H-.03,.15,wood)
+ rod(s*(central-.09),H-1.22,B+.08,s*(central-.09),H-.23,B+1.57,.09,oak)
+ }
+ box(0,e-.12,B+1.63,central*2,.15,.2,oak)
+ box(0,e-.06,B+.87,central*2,.15,1.8,shade)
+ box(0,H+.03,B+.175,1.52,2.33,.12,oak)
+ for(let j=-4;j<=4;j++)box(j*.14,H+.06,B+.251,.132,2.17,.055,board)
+ for(let s of [-1,1])box(s*.73,H+.03,B+.26,.12,2.33,.15,wood)
+ }
+ }
+ if([2,12,14,21,24,26,124].includes(i)){
+ const extent=i===124?1.52:1.28,half=A-.19
+ const front=B+extent,drop=.56
+ box(0,e-drop-.18,front,2*half+.26,.19,.2,oak)
+ box(0,e-drop/2-.07,B+extent/2,L+.58,.14,Math.hypot(extent,drop)+.64,roof,0,Math.atan2(drop,extent))
+ for(let k of [-1,1]){
+ support(k*half,front,e-drop-.12,.2)
+ rod(k*half,e-drop-.69,front,k*(half-.64),e-drop-.08,front,.077,wood)
+ box(k*(half+.93)/2,-.12,B+extent*.5,half-.93,.12,extent,board)
+ if(i===2){
+ box(k*(half+.93)/2,.72,front,half-.93,.12,.1,wood)
+ for(let t=1;t<half;t+=.21)box(k*t,-.04,front,.09,.78,.09,pine)
+ }
+ }
+ }
+ if(i===124){
+ box(0,e+rise,0,.1,1.34,.1,oak)
+ box(0,e+rise+.89,0,.1,.1,.84,oak)
+ box(0,e+rise+1.15,0,.1,.07,.45,oak)
+ }else if(temple){
  let tx=i===10?0:L*.31
  box(tx,e,0,L*.32,1.23,W,wood)
  prism([[-B,0],[0,rise*1.22],[B,0]],L*.32,wood,tx,e+1.2,0,P/2)
@@ -475,7 +598,16 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  let bx=-L*.31
  cyl(bx,e,0,1.46,2.46,wood);cyl(bx,e+2.39,0,1.68,.22,roof)
  for(let k=0;k<8;k++)cyl(bx+1.26*C(k*P/4),e+2.6,1.26*S(k*P/4),.088,1.43,pine)
- cyl(bx,e+4,0,1.73,2.41,roof,.18);dome(bx,e+6.32,0,.4,e+8.32)
+ for(let k=0;k<8;k++){
+ const p=t=>[bx+1.26*C(t*P/4),e+3.26,1.26*S(t*P/4)]
+ rod(...p(k),...p(k+1),.064,pine)
+ for(let j=1;j<=4;j++){
+ const [x,,z]=p(k),[u,,v]=p(k+1)
+ box(x+(u-x)*j/5,e+2.56,z+(v-z)*j/5,.064,.7,.064,pine)
+ }
+ }
+ const tent=i===7?3.58:2.41
+ cyl(bx,e+4,0,1.73,tent,roof,.18);dome(bx,e+3.91+tent,0,.4,e+5.91+tent)
  }
  }
  if(kind==='Мельница'){
@@ -485,7 +617,12 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  for(let k of [-1,1])beam(-1,-.28,.72*k,L+3.46,0,wood,.14)
  }else{
  box(A+1.25,3.8,0,2.76,.18,4.54,roof,.0,.12)
- for(let k of [-1,1])box(A+2.24,0,k*1.91,.17,3.9,.18,wood)
+ for(let k of [-1,1]){
+ let top=3.82-k*1.91*Math.tan(.12)
+ support(A+2.24,k*1.91,top,.18)
+ box(A+1.13,-.13,k*1.91,2.26,top+.13,.12,wood)
+ }
+ for(let j=-9;j<=9;j++)box(A+2.24,-.12,j*.2,.12,3.95-j*.2*Math.tan(.12),.192,board)
  }
  add(new T.CylinderGeometry(.17,.17,1.85,12).rotateZ(P/2),oak,A+.61,yy,0)
  for(let j=0;j<n;j++){
@@ -496,7 +633,9 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  for(let k=0;k<8;k++){
  let t=r*(.42+.075*k)
  box(A+1.15,yy+S(b)*t-.31,C(b)*t,.065,.62,.12,board,0,-b)}
- box(A+1.13,yy+S(b)*r*.7-.25,C(b)*r*.7,.071,.5,r*.60,0xbca17a,0,-b)
+ if(i===32||i===156){
+ for(let side of [-.26,.26])rod(A+1.15,yy+S(b)*r*.4+C(b)*side,C(b)*r*.4-S(b)*side,A+1.15,yy+S(b)*r+C(b)*side,C(b)*r-S(b)*side,.037,oak)
+ }else box(A+1.13,yy+S(b)*r*.7-.25,C(b)*r*.7,.071,.5,r*.60,0xbca17a,0,-b)
  }}
  if(i===15)for(let q of [.7,1.5])add(new T.TorusGeometry(r,.102,6,36),oak,A+q,yy,0,P/2)
  }

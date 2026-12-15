@@ -71,3 +71,30 @@ for(let i=0;i<wall.length;i++){
  samples++;drop=Math.max(drop,-y)
  }}
 console.log('Wall samples',samples,'max slope drop',drop)
+
+// Inspect actual exported corners, including the low side of each footprint.
+let posts=0,foundations=0
+for(const h of houses){
+ const node=j.nodes.find(n=>n.extras?.house===h.i)
+ const vertices=meshes[node.mesh].geometry.attributes.position.array
+ function check(u,v,width,depth,top){
+ for(const du of [-width/2,width/2])for(const dv of [-depth/2,depth/2]){
+ const [x,z]=point(h,u+du,v+dv)
+ let bottom=Infinity,cap=false
+ for(let k=0;k<vertices.length;k+=3){
+ if(Math.abs(vertices[k]-x)>.001||Math.abs(vertices[k+2]-z)>.001)continue
+ bottom=Math.min(bottom,vertices[k+1])
+ if(Math.abs(vertices[k+1]-h.y-top)<.002)cap=true
+ }
+ let ground=w.ground(x,z)??-4.30 // Lake surface outside the triangulated shore.
+ if(ground===null||bottom>ground+.002||!cap)throw Error('Unsupported '+[h.i,u,v,x,z,bottom,ground,cap])
+ }
+ }
+ check(0,0,h.L-.11,h.W-.11,-.02)
+ foundations++
+ for(const [u,v,width,top] of h.supports){
+ check(u,v,width,width,top)
+ posts++
+ }
+}
+console.log('Foundations',foundations,'posts',posts)

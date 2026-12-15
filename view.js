@@ -55,7 +55,7 @@ let model,land,art,dirty=true,walk=true,index=0,p={x:22,z:-84,y:2.95},heading=0,
 const room=()=>p.x>11.8&&p.x<36&&Math.abs(p.z+84)<(p.x<20?8:Math.abs(p.x-25)<3.18?10:5)?1:p.x>29.37&&p.x<52.3&&Math.abs(p.z+40.5)<4.35?2:Math.abs(p.x-15.2)<3.12&&Math.abs(p.z+57.8)<3.13?3:0
 function mark(i){index=i;buttons.forEach((b,k)=>b.classList.toggle('on',i===k));dirty=true}
 function position(x,z,a,h,i,y){
- stopFlight();drag=null
+ stopFlight();drag=null;document.activeElement?.blur()
  keys.clear();walk=true;o.enabled=false;cam.fov=73;cam.updateProjectionMatrix()
  p={x,z,y:y??land.level(x,z)};bell=i===2&&p.y>17;heading=a;pitch=h;mark(i)
 }
@@ -64,16 +64,27 @@ function visit(h,out=false,upper=false){
  let [x,z]=doorway(h,out)
  position(x,z,h.angle-Math.PI/2,-.08,9,out?land.level(x,z):h.y+(upper?h.height:0))
 }
+function facadeView(h){
+ stopFlight();keys.clear();walk=false;o.enabled=true;cam.fov=39;cam.updateProjectionMatrix();viewHouse=h;mark(9);mode=''
+ let radius=Math.hypot(h.W,h.L)*Math.max(1.02,1.52/cam.aspect)
+ let dx=-.63*radius,dz=.777*radius
+ o.target.set(h.x,h.y+h.floors*1.95,h.z)
+ cam.position.set(h.x+dx*h.c-dz*h.s,h.y+h.floors*1.95+radius*.17,h.z+dx*h.s+dz*h.c)
+ o.update()
+}
 const menu=$('#places'),search=$('#places input'),results=$('#results')
 function list(kind){
  results.replaceChildren()
- const rank=h=>h.kind==='Мельница'?0:h.source?1:2
+ const rank=h=>h.i===1?-1:h.kind==='Мельница'?0:h.source?1:2
  for(let h of [...houses].sort((a,b)=>rank(a)-rank(b))){
  if(kind&&kind!==h.kind||![h.name,h.district,h.kind].join(' ').toLowerCase().replaceAll('ё','е').includes(search.value.trim().toLowerCase().replaceAll('ё','е')))continue
  let row=document.createElement('section'),title=document.createElement('strong'),meta=document.createElement('div')
  title.textContent=h.name
  meta.textContent=[h.district,h.accuracy,h.desc].filter(Boolean).join(' · ')
  row.append(title,meta)
+ if(h.kind==='Дом'){
+ let exterior=document.createElement('button');exterior.textContent='Фасад';exterior.onclick=()=>{menu.close();facadeView(h)};row.append(exterior)
+ }
  let follow=document.createElement('button');follow.textContent='Пешком';follow.onclick=()=>{menu.close();navigation.house(h)};row.append(follow)
  for(let [label,out] of [['К входу',true],['Внутрь',false]]){
  let b=document.createElement('button');b.textContent=label;b.onclick=()=>{menu.close();visit(h,out)};row.append(b)}
@@ -86,6 +97,7 @@ function list(kind){
 search.oninput=()=>list()
 for(let [id,kind] of [['mills','Мельница'],['homes','Дом'],['all','']])$('#'+id).onclick=()=>{search.value='';list(kind)}
 function jump(i){
+ if(i!==9){viewHouse=null;mode=''}
  stopFlight()
  if(i===9){keys.clear();search.value='';list();menu.showModal();return}
  if(i<5){
@@ -104,7 +116,7 @@ panel.addEventListener('click',e=>{if(e.target.closest('button:not([data-close])
 panel.addEventListener('click',e=>{if(e.target===panel){let b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)panel.close()}})
 buttons.forEach((b,i)=>b.onclick=()=>jump(i))
 o.addEventListener('change',()=>dirty=true)
-let flying=false,elapsed=0
+let flying=false,elapsed=0,viewHouse=null
 const fly=$('#fly'),reverse=$('#reverse')
 try{reverse.checked=localStorage.getItem('kizhi-reverse')==='1'}catch{}
 function sense(){return reverse.checked?-1:1}
@@ -132,7 +144,7 @@ function flight(dt){
  cam.lookAt(o.target);dirty=true
  if(u>=1)stopFlight()
 }
-window.onresize=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(!walk&&!flying)jump(index);dirty=true}
+window.onresize=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(!walk&&!flying&&index!==9)jump(index);dirty=true}
 window.onresize()
 const ray=new T.Raycaster(),pointer=new T.Vector2(),modal=()=>document.querySelector('dialog[open]')
 function show(k){
@@ -178,11 +190,21 @@ for(let b of document.querySelectorAll('[data-k]')){
  b.onlostpointercapture=()=>keys.delete(b.dataset.k)
 }
 window.onkeydown=e=>{
- if(e.code==='Escape'&&!modal())stopFlight()
+ if(e.code==='Escape'&&flying&&!modal()){stopFlight();return}
  if(modal()){keys.clear();if($('#art').open&&['ArrowRight','ArrowLeft'].includes(e.code))show(selected+(e.code==='ArrowRight'?1:-1));return}
  if(e.code==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){$('#mapbtn').click();return}
+ if(e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.code==='Escape'&&!e.repeat){$('#options').click();return}
+ if(e.code==='Enter'&&document.activeElement?.tagName!=='BUTTON'){
+ e.preventDefault();if(!e.repeat&&!$('#hud').hidden)action.click();return
+ }
+ if(e.code==='KeyF'&&!e.repeat&&!$('#floor').hidden){$('#floor').click();return}
+ if(!walk&&index===9&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'].includes(e.code))action.click()
+ if(!walk&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'].includes(e.code))jump(3)
  if(!walk)return
- if(e.code.startsWith('Arrow'))e.preventDefault()
+ if(e.code.startsWith('Arrow')||['PageUp','PageDown','Home'].includes(e.code))e.preventDefault()
+ if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyS','KeyA','KeyD'].includes(e.code))document.activeElement?.blur()
+ if(e.code==='Home'){pitch=0;dirty=true}
  keys.add(e.code)
 }
 window.onkeyup=e=>keys.delete(e.code)
@@ -212,7 +234,7 @@ function context(){
  tower:['Колокольня','На звонницу',()=>position(16.6,-57.75,-1.24,-.1,2,18.01)],
  top:['Звонница','Спуститься',()=>position(15.2,-63,-Math.PI/2,0,4)],
  enterA:['У Преображенской','Войти',()=>jump(0)],enterB:['У Покровской','Войти',()=>jump(1)],enterT:['У колокольни','Войти',()=>jump(2)],
- walk:['Прогулка','К погосту',()=>jump(3)],orbit:['Обзор острова','Идти пешком',()=>jump(4)]
+ walk:['Прогулка','К погосту',()=>jump(3)],orbit:index===9&&viewHouse?[viewHouse.name,'К входу',()=>visit(viewHouse,true)]:['Обзор острова','Идти пешком',()=>jump(4)]
  }[m]
  $('#location').textContent=name;action.textContent=label;action.onclick=f
  $('#tip').textContent=!walk?'Вращайте мышью · приближайте колёсиком':bell?'Поверните камеру, чтобы осмотреть остров':k===1||k===2?'Нажмите на икону · WASD или стрелки — идти · тяните для обзора':'WASD или стрелки — идти · тяните для обзора · Shift — быстрее'
@@ -224,8 +246,9 @@ function frame(t){
  let dt=Math.min(.06,(t-last)*.001);last=t
  if(walk){
  if(keys.size&&!modal()){
- let f=active('KeyW','ArrowUp')-active('KeyS','ArrowDown'),s=active('KeyD','ArrowRight')-active('KeyA','ArrowLeft'),v=dt*(active('ShiftLeft','ShiftRight')?7:2.5)/Math.max(1,Math.hypot(f,s))
- heading+=(active('KeyE')-active('KeyQ'))*dt*1.65
+ let f=active('KeyW','ArrowUp')-active('KeyS','ArrowDown'),s=active('KeyD')-active('KeyA'),v=dt*(active('ShiftLeft','ShiftRight')?7:2.5)/Math.max(1,Math.hypot(f,s))
+ heading+=(active('KeyE','ArrowRight')-active('KeyQ','ArrowLeft'))*dt*1.65
+ pitch=T.MathUtils.clamp(pitch+(active('PageUp','KeyR')-active('PageDown','KeyV'))*dt*1.13,-1.48,1.48)
  if(!bell)land.move(p,v*(Math.cos(heading)*f-Math.sin(heading)*s),v*(Math.sin(heading)*f+Math.cos(heading)*s))
  dirty=true
  }
@@ -259,6 +282,6 @@ async function load(){
  model.traverse(m=>{if(m.isMesh&&!m.userData.icon){m.castShadow=true;m.receiveShadow=true}})
  art=model.children.filter(m=>m.userData.icon).sort((a,b)=>a.userData.icon-b.userData.icon)
  soil(model);land=world(model.children,houses);scene.add(model);grass=meadow(scene,land,houses,terrain)
- jump(8);$('#status').remove();r.setAnimationLoop(frame)
+ if(location.hash==='#oshevnev')facadeView(houses.find(h=>h.i===1));else jump(8);$('#status').remove();r.setAnimationLoop(frame)
 }
 load().catch(e=>$('#status').textContent=String(e))

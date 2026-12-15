@@ -50,6 +50,85 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  part(0,1.65,2.19,.13,pine,.33)
  }
  }
+ // Individual rhythms of the end walls, shutters, painted trim and attic openings.
+ const [count,trim,shade,shutters,loft]=({
+ 1:[5,0xe3bd86,0x825c40,true,1],4:[6,0xc0ad8e,0x76604d,true,1],
+ 5:[5,0xb08359,0x71442d,true,1],13:[3,0xcebb95,0x756351,false,0],
+ 16:[3,0xbba581,0x73624d,false,0],33:[4,0xa88b6d,0x765540,false,0],
+ 34:[3,0xa9977a,0x76614c,false,0],35:[5,0xbeb4a0,0x756658,false,2],
+ 36:[3,0xa59172,0x7d6953,false,0],37:[4,0x969da0,0x715242,true,0],
+ 42:[4,0xb3a38b,0x746352,false,0],47:[4,0xd1c8b0,0x735640,false,0],
+ 74:[4,0xb5b0a3,0x665748,true,0],79:[6,0xc2b7a3,0x765445,false,1],
+ 94:[6,0xc5c3b9,0x75604f,false,0]
+ })[i]||[]
+ function rod(x1,y1,z1,x2,y2,z2,r,col){
+ const delta=new T.Vector3(x2-x1,y2-y1,z2-z1)
+ const g=new T.CylinderGeometry(r,r,delta.length(),6)
+ g.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize()))
+ add(g,col,(x1+x2)/2,(y1+y2)/2,(z1+z2)/2)
+ }
+ function sash(u,v,rot,side,yy=.82){
+ const piece=(d,y,w,h,t,col,f=0)=>box(u+(rot?side*f:d),yy+y,v+(rot?d:side*f),rot?t:w,h,rot?w:t,col)
+ for(let sign of [-1,1]){
+ piece(sign*.52,-.08,.114,1.56,.36,trim)
+ if(shutters){
+ piece(sign*.79,.01,.42,1.32,.08,trim,.202)
+ piece(sign*.79,.12,.29,.45,.04,shade,.251)
+ piece(sign*.79,.73,.29,.46,.04,shade,.251)
+ }
+ piece(sign*.38,1.49,.12,.14,.12,trim,.175)
+ }
+ piece(0,0,.048,1.38,.1,trim)
+ for(let y of [.41,.91])piece(0,y,1,.043,.09,trim)
+ piece(0,-.08,1.27,.12,.46,trim)
+ piece(0,1.31,1.27,.12,.38,trim)
+ piece(0,1.44,1.42,.062,.46,oak)
+ if([1,4,5,13,37,74].includes(i)){
+ for(let k of [-1,1])rod(u+(rot?side*.2:0),yy+1.79,v+(rot?0:side*.2),u+(rot?side*.2:k*.56),yy+1.52,v+(rot?k*.56:side*.2),.052,trim)
+ piece(0,1.51,.19,.23,.14,trim,.19)
+ }
+ }
+ function facade(side,rot){
+ let len=rot?W:L,b=len/2,wallpos=(rot?A:B)*side,door=!rot&&side===1&&!level
+ let centers=[]
+ if(rot){
+ let n=side===-1?count:Math.min(count,3)
+ if(i===1)centers=level?[-5.7,-1.7,2,4.87,7.7]:[2,4.87,7.7]
+ else if(i===13)centers=[1.1,3.8,6.45]
+ else if(i===47)centers=[-.6,1.55,3.7,5.85]
+ else if(i===37&&!level)centers=[-3.4,3.4]
+ else if(i===33&&!level)centers=[-2.7,2.7]
+ else centers=Array.from({length:n},(_,k)=>(k-(n-1)/2)*Math.min(2.58,(len-2.25)/(n-1)))
+ }else{
+ let n=L>17?3:L>13?2:1
+ for(let k=0;k<n;k++)for(let sign of [-1,1])centers.push(sign*(1.97+k*(b-3.23)/Math.max(n-1,1)))
+ if(side<0&&[1,13,47,74].includes(i))centers=[-b*.53,b*.53]
+ }
+ centers.sort((a,b)=>a-b)
+ const xyz=t=>rot?[wallpos,t]:[t,wallpos]
+ for(let k of door?[-1,1]:[0]){
+ let q=door?k*(len+1.38)*.25:0,l=door?b-.69:len
+ solid(...xyz(q),rot?.21:l,rot?l:.21)
+ }
+ for(let f=0;f<12;f++){
+ let holes=f>=3&&f<8?centers.map(t=>[t-.52,t+.52]):[]
+ if(door&&f<9)holes.push([-.69,.69])
+ let start=-b-.24
+ for(let [left,right] of [...holes.sort((a,b)=>a[0]-b[0]),[b+.24,b+.24]]){
+ if(left>start){
+ let [u,v]=xyz((start+left)*.5)
+ const color=new T.Color(shade).multiplyScalar(.86+((i+f*7+level*3)%11)*.026)
+ beam(u,f*.26+.13,v,left-start,rot?P/2:0,color,.148)
+ }
+ start=right
+ }
+ }
+ for(let t of centers)sash(...xyz(t),rot,side)
+ if(door){
+ for(let sign of [-1,1])box(.7*sign,0,B,.14,2.37,.39,oak)
+ box(0,2.27,B,1.69,.13,.42,shade)
+ }
+ }
  function pane(u,v,rot=false){
  let f=(x,y,w,ht,d,color)=>box(u+(rot?0:x),y,v+(rot?x:0),rot?d:w,ht,rot?w:d,color)
  f(0,.84,1.16,1.54,.29,tint);f(0,.96,.91,1.23,.312,0xb7d1ca)
@@ -113,9 +192,77 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  for(let j=0;j<n;j++)barrel(u+(j-(n-1)/2)*.92,v-d*.5+.71,.81+.11*((i+j)%3))
  if(d>3.1&&l>2)chest(u,v+d/2-.59)
  }
+ function furnish(left,right,back,front){
+ const w=right-left,d=front-back
+ if(w<3.6||d<3.4)return
+ const x=right-.63,z=front-.64
+ // A suspended basket with four cords, a washstand or a long weaving bench.
+ if([5,16,34,37,47].includes(i)&&w>4.5){
+ const u=left+2.35,v=back+1.14
+ box(u,.89,v,1.08,.09,.58,board)
+ box(u,.98,v,.94,.13,.5,cream)
+ for(let s of [-1,1]){
+ box(u,.93,v+s*.29,1.11,.34,.05,wood)
+ box(u+s*.55,.93,v,.05,.38,.59,wood)
+ for(let t of [-1,1])rod(u+s*.5,1.25,v+t*.28,u,H-.11,v,.014,cream)
+ }
+ solid(u,v,1.1,.59)
+ }
+ if(i===5||i===33||i===13){
+ cyl(x,.02,z,.29,.57,wood,.33)
+ cyl(x,.61,z,.24,.14,iron,.37)
+ cyl(x,1.25,z,.13,.26,0xa36a3c,.22)
+ cyl(x,1.11,z,.025,.21,iron)
+ rod(x,1.48,z,x,H,z,.014,iron);solid(x,z,.63,.63)
+ }
+ if(i===1&&level===1){
+ bench(left+.5,back+d*.53,Math.min(3.2,d*.4),true)
+ for(let t of [-1,1]){
+ box(left+w*.6+t*.43,.01,front-.54,.08,1.04,.08,wood)
+ box(left+w*.6+t*.43,.01,front-1.13,.08,.51,.08,wood)
+ }
+ box(left+w*.6,.49,front-.82,.92,.09,.67,pine)
+ box(left+w*.6,.85,front-.54,.95,.15,.08,board)
+ solid(left+w*.6,front-.82,.95,.74)
+ }
+ if(i===1&&level===0){
+ // Loom and textile draped over the breast beam in the winter room.
+ const u=left+w*.58,v=back+d*.53
+ for(let s of [-1,1]){
+ for(let t of [-1,1])box(u+s*.71,0,v+t*.87,.089,1.86,.09,oak)
+ box(u+s*.71,.48,v,.1,.11,1.96,wood)
+ box(u,.84,v+s*.87,1.55,.125,.11,pine)
+ box(u,1.78,v+s*.87,1.55,.11,.11,board)
+ }
+ for(let j=-13;j<=13;j++)rod(u+j*.044,.93,v-.86,u+j*.044,1.03,v+.85,.01,cream)
+ box(u,.95,v+.53,1.23,.035,.71,cream)
+ box(u,.32,v+.965,1.22,.65,.03,cream)
+ for(let k of [.41,.48,.56])box(u,k,v+.99,1.22,.034,.02,cloth)
+ solid(u,v,1.52,1.94)
+ }
+ if([1,4,35,42,74,79,94].includes(i)){
+ // Wall clock, framed prints, hooks and woven towels.
+ for(let k=-1;k<=1;k++){
+ let u=left+w*.53+k*.59
+ box(u,1.56,back+.15,.48,.62,.08,oak)
+ box(u,1.62,back+.205,.38,.5,.034,[0xc8ad7b,0x897562,0xac925d][k+1])
+ add(new T.CircleGeometry(.128,16),k?wood:cream,u,1.91,back+.23)
+ if(!k)box(u,1.88,back+.248,.018,.14,.012,black)
+ }
+ }
+ if(d>5.8){
+ let v=back+d*.52
+ box(left+.24,1.99,v,.17,.09,1.35,oak)
+ for(let t of [-1,1]){
+ box(left+.31,1.15,v+.33*t,.044,.88,.39,cream)
+ for(let k of [1.23,1.31])box(left+.34,k,v+.33*t,.02,.034,.39,cloth)
+ }
+ }
+ }
  function living(left,right,back,front,darkStove=false){
  let dx=right-left,dz=front-back
  if(dx<3.6||dz<3.4){storage((left+right)/2,(back+front)/2,dx,dz);return}
+ furnish(left,right,back,front)
  stove(left+1.12,back+1.12,darkStove)
  bench(left+.42,front-1.42,2,true)
  table(left+1.41,front-1.21)
@@ -133,6 +280,7 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  let n=fancy?Math.ceil(W/.36):Math.ceil(W/.92)
  for(let j=0;j<n;j++)box(0,-.035,(j+.5-n/2)*W/n,L,.04,W/n-.009,[0xb88b60,0xbe956d,0xaf8057][(j+i)%3])
  for(let k of [-1,1]){
+ if(home){facade(k,true);facade(k,false);continue}
  wall(k*A,0,W,true,false,true);wall(0,k*B,L,false,k===1&&!level,true)
  if(home||temple){
  for(let j=temple?0:-1;j<=(temple?0:1);j++)pane(A*k,j*Math.min(2.42,B*.59),true)
@@ -152,9 +300,14 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  rug(0,B*.55,hall*1.3,Math.min(2.1,B*.56))
  if(parallel){
  wall(0,div,L,false,true)
+ if(i===1){
+ for(let t of [-1,1]){let u=t*A*.62,v=-B+1.27;for(let k of [-1,1])box(u+k*1.72,0,v,.14,2.1,.14,oak);for(let k of [.55,1.58])box(u,k,v,3.8,.11,.15,board);for(let j=-3;j<=3;j++)rod(u+j*.39,0,v+.23,u+j*.39+.21,2.11,v,.035,pine)}
+ }
  if(i===13&&!level)storage((-A-hall)/2,(B+div)/2,A-hall,B-div)
  else living(-A,-hall,div,B,i===13||i===34)
- if((i===1&&!level)||(i===13&&!level)){
+ if(i===1&&!level){
+ parlour(hall,A,div,B);stove(hall+1.14,div+1.13);table(hall+3.72,B-1.6);shelf(A-3.1,div+.45);rug(hall+3.7,div+3.1,4.2,.71)
+ }else if(i===13&&!level){
  wall((hall+A)/2,div+(B-div)*.3,A-hall,false,true);storage((A+hall)/2,(B+div)*.5+1,A-hall,(B-div)*.62)
  }else parlour(hall,A,div,B)
  storage(-A*.53,(-B+div)/2,A*.7,B+div)
@@ -172,7 +325,7 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  storage((A+hall)*.5,(-B-.89)/2,A-hall,B-.89)
  }else storage((A+hall)*.5,0,A-hall,W)
  }
- if(floors===2){
+ if(floors===2&&!level){
  for(let step=0;step<9;step++)box(.83,step*.29,-B+.49+step*.173,.84,.115,.22,wood)
  }
  }
@@ -220,7 +373,7 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  }
  at(0)
  let e=H*floors,rise=Math.min(4.37,W*.398),offset=[1,6,47,74].includes(i)?B*.29:0
- if(i===36)hipRoof(0,e,0,L+.94,W+1.13,rise)
+ if(i===36||i===35)hipRoof(0,e,0,L+.94,W+1.13,rise)
  else{
  prism([[-B,0],[-offset,rise],[B,0]],L,wood,0,e,0,P/2)
  for(let sign of [-1,1]){
@@ -229,12 +382,86 @@ export function buildHouses({ground,inside,box,cyl,add,beam,prism,hipRoof,dome,l
  }
  box(0,e+rise+.08,offset,L+1.18,.19,.2,oak)
  }
- if([1,13].includes(i)){
- for(let sign of [-1,1]){
- box(A*sign+sign*.51,H-.14,0,1.18,.17,W+2,board)
- box(A*sign+sign*1.06,H+.76,0,.12,.13,W+2,wood)
- for(let j=-B;j<=B+1;j+=.55)box((A+1.06)*sign,H,j,.07,.83,.082,cream)
+ if(home){
+ // The two ends have separate bargeboards, log courses and ridge extensions.
+ if(i!==35&&i!==36)for(let sign of [-1,1]){
+ for(let k=1;k<rise/.26;k++){
+ let t=k*.26/rise
+ beam(sign*A,e+k*.26,offset*t,W*(1-t)+.2,P/2,shade,.143)
  }
+ for(let side of [-1,1]){
+ let span=B-side*offset,angle=Math.atan2(rise,span)
+ box(sign*(A+.49),e+rise*.5-.16,offset+side*span*.5,.12,.23,Math.hypot(span,rise)+1.23,trim,0,side*angle)
+ }
+ box(sign*(A+.55),e+rise-.68,offset,.12,.84,.17,trim)
+ }
+ if(loft===1){
+ let tx=-A-.71,tz=i===1?4.7:offset
+ box(tx,e+.09,tz,1.48,.21,2.88,oak)
+ box(tx-.69,e+1.04,tz,.13,.11,2.89,trim)
+ for(let k=-6;k<=6;k++)box(tx-.69,e+.25,tz+k*.212,.07,.8,.07,trim)
+ for(let k of [-1,1]){
+ box(tx,e+1.04,tz+k*1.36,1.38,.11,.11,trim)
+ if(i!==79){
+ box(tx-.65,e+.28,tz+k*1.3,.12,2.14,.12,trim)
+ box(tx,e+2.36,tz+k*.88,2.12,.14,2.39,roof,0,k*.67)
+ rod(tx-.99,e+2.33,tz+k*1.76,tx-.99,e+3.72,tz,.074,trim)
+ rod(tx-.65,e+1.86,tz+k*1.3,tx-.65,e+2.34,tz+k*.75,.065,trim)
+ }
+ rod(-A-.08,e-.55,tz+k*.99,tx-.62,e+.12,tz+k*.99,.087,wood)
+ }
+ box(-A-.19,e+.28,tz,.13,1.6,1.12,black)
+ for(let k of [-.54,0,.54])box(-A-.28,e+.28,tz+k,.09,1.64,.073,trim)
+ for(let k of [.28,1.1,1.89])box(-A-.28,e+k,tz,.09,.079,1.12,trim)
+ }
+ if(i===1||i===35){
+ let d=i===1?2.16:1.75,top=e+rise*.79
+ box(0,e-.08,B-1.6,d*2,top-e,3.35,shade)
+ prism([[-d,0],[0,1.55],[d,0]],3.9,shade,0,top,B-1.57)
+ for(let s of [-1,1]){
+ add(new T.BoxGeometry(Math.hypot(d,1.55)+.56,.15,4.6).rotateZ(-s*Math.atan2(1.55,d)),roof,s*d*.5,top+.78,B-1.5)
+ box(s*.77,top-1.87,B+.17,1.13,1.44,.14,black)
+ sash(s*.77,B+.21,false,1,top-1.88)
+ }
+ }
+ if([1,5,13,33,34,37,47,74,79].includes(i)){
+ const runBack=Math.min(8,L*.4),side=i===1?-1:1,tx=side*A*.46
+ const slope=Math.atan2(H,runBack)
+ for(let k=-3;k<=3;k++)box(tx+.36*k,H*.5-.1,-B-runBack/2,.35,.13,Math.hypot(H,runBack)+.25,board,0,-slope)
+ for(let k of [.25,.55,.88])for(let s of [-1,1])box(tx+s,-.35,-B-runBack*(1-k),.19,H*k+.28,.2,oak)
+ box(tx,H,-B-.18,2.79,2.55,.14,oak)
+ for(let j=-5;j<=5;j++)box(tx+j*.233,H,-B-.28,.22,2.32,.08,board)
+ }
+ if([1,5,34,42,47,74,79,94].includes(i)){
+ let ph=[1,47].includes(i)?H-.42:2.55
+ for(let s of [-1,1]){
+ box(s*1.06,-.12,B+run*.82,.14,ph+.12,.14,wood)
+ add(new T.BoxGeometry(1.72,.12,run+1).rotateZ(-s*.5),roof,s*.69,ph+.34,B+run*.43)
+ rod(s*1.06,ph-.71,B+run*.82,s*.46,ph+.19,B+run*.82,.065,trim)
+ }
+ }
+ if([1,4,5,35,36,37,42,74,79,94].includes(i)){
+ let cap=e+rise+.64
+ box(-A*.54,e,B*.24,.52,cap-e,.55,0x905848)
+ box(-A*.54,cap-.12,B*.24,.67,.16,.68,0x685447)
+ }
+ if(i===1){
+ // Arched cart entry below the long roof slope.
+ box(-A-.17,0,-6.15,.12,2.55,2.54,black)
+ for(let j=-6;j<=6;j++)box(-A-.27,0,-6.15+j*.19,.11,2.02+.46*Math.sqrt(1-(j/6)**2),.18,board)
+ for(let s of [-1,1])box(-A-.4,0,-6.15+s*1.32,.22,2.67,.17,trim)
+ }
+ }
+ if([1,13,47].includes(i)){
+ for(let sign of [-1,1]){
+ let start=-B*.24,end=B+1
+ box(A*sign+sign*.51,H-.14,(start+end)/2,1.18,.17,end-start,board)
+ box((A+.51)*sign,H+.76,start,1.16,.13,.13,wood)
+ for(let t of [0,.45,.83])rod(A*sign,H-1.11,start+t*(end-start),(A+.97)*sign,H-.12,start+t*(end-start),.083,wood)
+ box(A*sign+sign*1.06,H+.76,(start+end)/2,.12,.13,end-start,wood)
+ for(let j=start;j<=end;j+=.4)box((A+1.06)*sign,H,j,.07,.83,.082,cream)
+ }
+ for(let t of [-1,1])for(let q of [.32,.72])rod(t*A*q,H-1.25,B+.14,t*A*q,H-.12,B+1.03,.095,wood)
  box(0,H-.14,B+.54,L+2.25,.17,1.16,board);box(0,H+.77,B+1.06,L+2.25,.11,.13,wood)
  for(let j=-A-1;j<A+1;j+=.55)box(j,H,B+1.06,.083,.8,.084,cream)
  }

@@ -27,15 +27,44 @@ dialog img{max-width:100%;max-height:58vh;object-fit:contain;display:block;margi
 #pins button:hover,#pins button:focus-visible{background:#25504d;outline:2px solid #ffe3a3}
 .scales{display:flex;align-items:center;margin-bottom:6px}.scales button{margin:2px;flex:1;padding:8px;font-size:14px}.scales button[aria-pressed=true]{background:#ffdf9a;color:#153a33}.scales button:last-child{flex:0 0 36px;font-size:22px;padding:3px}
 #here,#hint{font:13px system-ui;margin:6px 0 0}#here{color:#ffbfac}
+#mini,#target{position:fixed;z-index:3;display:flex;align-items:center;background:#142b29ed;border:1px solid #fff4;box-shadow:0 3px 12px #112c2733}
+#mini{top:138px;left:18px;flex-direction:column;padding:4px 4px 7px;border-radius:75px 75px 18px 18px;font-size:14px;gap:4px}
+#radar{width:136px;height:136px;border-radius:50%}#mini b{position:absolute;top:6px;border-radius:50%;width:20px;line-height:20px;background:#102e32;font-size:13px}
+#target{top:17px;left:50%;transform:translateX(-50%);border-radius:20px;gap:10px;padding:7px 10px 7px 15px;max-width:min(36vw,410px);font-size:14px}
+#target div{min-width:0}#goalName,#remain{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#remain,#needle{color:#ffdc87}#needle{width:24px;flex-shrink:0}#cancelGoal{font-size:23px;padding:3px 7px}#choice{max-width:min(94vw,420px)}
+@media(max-width:980px){#mini{top:122px;left:9px;font-size:12px}#radar{width:94px;height:94px}#target{top:auto;bottom:160px;left:auto;right:9px;transform:none;max-width:60vw;font-size:13px;gap:5px}#target:not([hidden])~#tip{display:none}}
+@media(max-height:540px){#mini{top:8px;left:8px}#radar{width:75px;height:75px}#target{top:10px;bottom:auto;left:105px;right:auto;max-width:32vw}#keys{bottom:83px}}
+#tip{display:none}
+#ctrl{gap:0;padding:4px}#options{display:flex;align-items:center;gap:8px}#mapbtn{border-right:1px solid #fff3;border-radius:20px 0 0 20px}
+#panel{width:440px;padding:20px;text-align:left;background:#142b29fa;border-radius:24px}
+.panelHead,.extras{display:flex;align-items:center;justify-content:space-between}
+.panelHead h2{margin:0;font:32px Georgia}.panelHead button{font-size:22px;padding:4px 11px}
+#panel nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;position:static;transform:none;width:100%;padding:0;background:none}
+#panel strong{grid-column:span 2;color:#b8cfc5;font-size:13px;font-weight:500;letter-spacing:.04em;margin:15px 0 3px}
+#panel nav button,.extras button{font-size:14px;padding:11px 5px;border-radius:11px;margin:0;white-space:normal}
+#housesBtn{grid-row:2;grid-column:span 2}#panel nav button:nth-of-type(5){grid-column:span 2}
+.extras{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;border-top:1px solid #fff2;margin-top:16px;padding-top:14px}
+#panel p{font-size:13px;text-align:center;color:#bdd2ca;margin:15px 0 0}
+#hud{top:auto;bottom:24px;right:50%;transform:translateX(50%);flex-direction:row;border-radius:24px}
+#keys{bottom:15px}
+@media(any-pointer:fine) and (hover:hover){#keys{display:none}}
+@media(max-width:980px){#target{bottom:88px}#hud{right:12px;transform:none;bottom:14px}#mini{top:120px}}
+@media(max-width:500px){#hud{flex-direction:column;border-radius:14px}#panel{padding:14px}#panel nav button{font-size:13px}}
+@media(max-height:500px){#mini{top:6px}#panel{max-height:92dvh}}
 </style>
 <header><small>ОНЕЖСКОЕ ОЗЕРО</small><h1>Кижи</h1><div id="location"></div></header>
-<div id="ctrl"><button id="mapbtn">Карта</button><button id="light">Вечер</button><button id="about">Справка</button></div>
-<div id="hud"><button class="hot" id="action">Выйти</button><button id="floor" hidden></button><button id="fly">Облёт</button><button id="gallery">Иконы</button></div>
-<nav><button>Преображенская</button><button>Покровская</button><button>Колокольня</button><button>У ворот</button><button>Пешком</button><button>С воды</button><button>Сверху</button><button>Остров</button><button>Фасад</button><button style="order:-1">Дома и мельницы</button></nav>
+<div id="ctrl"><button id="mapbtn">Карта</button><button id="options" aria-haspopup="dialog"><svg width="16" height="14" viewBox="0 0 16 14" aria-hidden="true"><path stroke="currentColor" stroke-width="1.7" d="M0 2h16M0 7h16M0 12h16"/></svg>Меню</button></div>
+<div id="hud" hidden><button class="hot" id="action">Выйти</button><button id="floor" hidden></button></div>
+<dialog id="panel" aria-labelledby="panelTitle"><div class="panelHead"><h2 id="panelTitle">Кижи</h2><button data-close aria-label="Закрыть меню">×</button></div>
+<nav><strong>Куда пойти</strong><button>Преображенская</button><button>Покровская</button><button>Колокольня</button><button>У ворот</button><button>Пешком</button><strong>Вид на остров</strong><button>С воды</button><button>Сверху</button><button>Весь остров</button><button>Фасад</button><button id="housesBtn">Дома и мельницы</button></nav>
+<div class="extras"><button id="fly">Облёт</button><button id="light">Вечер</button><button id="gallery">Иконы</button><button id="about">Справка</button></div>
+<p>WASD или стрелки — идти · M — карта</p></dialog>
 <div id="keys"><button data-k="KeyW">↑</button><button data-k="KeyA">←</button><button data-k="KeyS">↓</button><button data-k="KeyD">→</button></div>
+<button id="mini" hidden aria-label="Открыть карту" title="Карта · M"><canvas id="radar" width="288" height="288"></canvas><b>С</b><span id="bearing"></span></button>
+<aside id="target" hidden><svg id="needle" viewBox="0 0 24 24" fill="currentColor"><path d="M12 1L22 22L12 17L2 22Z"/></svg><div><strong id="goalName"></strong><span id="remain"></span></div><button id="cancelGoal" aria-label="Снять цель">×</button></aside>
+<dialog id="choice" aria-labelledby="dest"><h2 id="dest"></h2><p id="distance"></p><p>Стрелка показывает направление. Дорогу вокруг зданий и ограды выбирайте сами.</p><button id="follow" class="hot">Идти пешком</button><button id="teleport">Перенестись</button><br><button data-close>Отмена</button></dialog>
 <div id="tip"></div><div id="dot"></div>
-<footer>Эскизная реконструкция · <a target="_blank" href="https://site.kizhi.karelia.ru/collection/iconostasis/">Музей «Кижи»</a> · A.Savin, Wikipedia · MatthiasKabel · <a target="_blank" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <span title="produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Neither the Licensor nor the entities in charge of the Copernicus programme or delivery of Copernicus data may be held liable for any aspect of Copernicus WorldDEM-30. These obligations apply to subsequent users.
-">Copernicus DEM</span></footer>
+
 <div id="status">Кижи　·　Загрузка острова и икон…</div>
 <dialog id="places"><h2>Дома и мельницы</h2><input placeholder="Название, деревня или тип постройки" type="search" aria-label="Поиск"><button id="mills">Мельницы</button><button id="homes">Дома</button><button id="all">Все</button><div id="results"></div><button data-close>Закрыть</button></dialog>
 <dialog id="art"><img alt=""><h2></h2><div></div><p><a target="_blank" rel="noopener">Открыть источник</a></p><button id="prev">Назад</button><button data-close>Закрыть</button><button id="next">Далее</button></dialog>
@@ -45,10 +74,11 @@ dialog img{max-width:100%;max-height:58vh;object-fit:contain;display:block;margi
 <dialog id="info"><h2>Кижи · Прогулка</h2>
 <p><label><input id="reverse" type="checkbox"> Обратное направление обзора</label></p>
 <p>По умолчанию тяните вправо, чтобы посмотреть вправо, и вверх, чтобы поднять взгляд. Во время облёта нажмите «Стоп» или коснитесь сцены для ручного управления.</p>
-<p>Идите клавишами WASD или стрелками. Удерживайте Shift для ускорения. Поворачивайтесь движением мыши с зажатой кнопкой или пальцем. Клавиши Q и E тоже поворачивают камеру. На экране есть кнопки движения.</p>
-<p>В Преображенскую поднимайтесь по боковой лестнице западного крыльца, на площадке поверните к двери. У Покровской вход с запада. В колокольне нажмите «На звонницу». Кнопки внизу переносят сразу внутрь. Для дальних прогулок выберите точку на карте. В режиме обзора объект можно вращать и приближать колёсиком.</p>
+<p>Клавиша M открывает карту. Нажмите на название и выберите «Идти пешком». На мини-карте север сверху, красная стрелка показывает ваш взгляд, золотая точка — направление к цели. Расстояние измеряется по прямой.</p><p>Идите клавишами WASD или стрелками. Удерживайте Shift для ускорения. Поворачивайтесь движением мыши с зажатой кнопкой или пальцем. Клавиши Q и E тоже поворачивают камеру. На экране есть кнопки движения.</p>
+<p>В Преображенскую поднимайтесь по боковой лестнице западного крыльца, на площадке поверните к двери. У Покровской вход с запада. В колокольне нажмите «На звонницу». В «Меню» можно выбрать храм, дом или вид на остров. Для дальних прогулок выберите точку на карте. В режиме обзора объект можно вращать и приближать колёсиком.</p>
 <p>Нажмите на икону или откройте «Иконы». Для просмотра соседних работ используйте стрелки. В Преображенской размещены 102 изображения по <a href="https://site.kizhi.karelia.ru/journey/iconost/" target="_blank">схеме музея</a>. Точное место фрагмента царских врат условно. Пропуски не дорисованы. Верх и низ Покровского иконостаса совмещены по двум фотографиям разных лет, включая видимые на снимках пробелы.</p>
 <p>Модель приблизительная. Высоты, маршруты и размещение предметов не предназначены для реальной навигации. Переход на звонницу упрощён. В «Домах и мельницах» выберите крыльцо или интерьер. Этажи переключаются кнопкой. Планировки и предметы условны. Луговая трава появляется при ходьбе.</p>
-<p>Фотографии икон © Музей-заповедник «Кижи». Нижние ряды — <a href="https://commons.wikimedia.org/wiki/File:Kizhi_06-2017_img03_Intercession_Church_iconostasis.jpg" target="_blank">A.Savin, Wikipedia</a>, <a href="https://artlibre.org/licence/lal/en/" target="_blank">Free Art License</a>. Верхний ряд — <a href="https://commons.wikimedia.org/wiki/File:Kishi_summer_church_interior.jpg" target="_blank">MatthiasKabel</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank">CC BY-SA 3.0</a>. Кадрирование выполнено координатами текстуры. Для фрагментов сохраняются лицензии оригиналов.</p><p>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Neither the Licensor nor the entities in charge of the Copernicus programme or delivery of Copernicus data may be held liable for any aspect of Copernicus WorldDEM-30. These obligations apply to subsequent users.
+<p>Фотографии икон © Музей-заповедник «Кижи». Нижние ряды — <a href="https://commons.wikimedia.org/wiki/File:Kizhi_06-2017_img03_Intercession_Church_iconostasis.jpg" target="_blank">A.Savin, Wikipedia</a>, <a href="https://artlibre.org/licence/lal/en/" target="_blank">Free Art License</a>. Верхний ряд — <a href="https://commons.wikimedia.org/wiki/File:Kishi_summer_church_interior.jpg" target="_blank">MatthiasKabel</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank">CC BY-SA 3.0</a>. Кадрирование выполнено координатами текстуры. Для фрагментов сохраняются лицензии оригиналов.</p><p>Эскизная реконструкция · <a target="_blank" href="https://site.kizhi.karelia.ru/collection/iconostasis/">Музей «Кижи»</a> · A.Savin, Wikipedia · MatthiasKabel · <a target="_blank" href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a> · <span title="produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Neither the Licensor nor the entities in charge of the Copernicus programme or delivery of Copernicus data may be held liable for any aspect of Copernicus WorldDEM-30. These obligations apply to subsequent users.
+">Copernicus DEM</span></p><p>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Neither the Licensor nor the entities in charge of the Copernicus programme or delivery of Copernicus data may be held liable for any aspect of Copernicus WorldDEM-30. These obligations apply to subsequent users.
 </p><button data-close>Закрыть</button></dialog>
-<script src="./walk-bc06d6eeea.js"></script></html>
+<script src="./walk-4e252c269f.js"></script></html>

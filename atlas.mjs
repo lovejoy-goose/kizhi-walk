@@ -1,4 +1,4 @@
-export function atlas({houses,data,jump,visit,position,state}){
+export function atlas({houses,data,jump,visit,position,choose,state}){
  const dlg=document.querySelector('#atlas'),map=dlg.querySelector('canvas'),ctx=map.getContext('2d'),pins=dlg.querySelector('#pins')
  const tabs=[...dlg.querySelectorAll('[data-scale]')]
  const frames=[[-520,-1960,10.5,500],[105,225,1.52,100],[28,-62,.29,20]]
@@ -47,7 +47,7 @@ export function atlas({houses,data,jump,visit,position,state}){
  let b=document.createElement('button');b.textContent=name+(zoom?' +':'')
  b.style.cssText='top:'+y/5.6+'%;left:'+(right?62:2)+'%;color:'+color
  b.title=zoom?'Увеличить':h?.name||name
- b.onclick=()=>{if(!zoom)dlg.close();go()}
+ b.onclick=()=>{if(zoom)return go();dlg.close();choose(h,id,name,go)}
  pins.append(b);markers.push([x,z,b])
  }
  let [px,py]=xy(p.x,p.z),here=walk&&px>=0&&px<=500&&py>=0&&py<=560
@@ -56,7 +56,7 @@ export function atlas({houses,data,jump,visit,position,state}){
  ctx.moveTo(15,0);ctx.lineTo(-8,-9);ctx.lineTo(-4,0);ctx.lineTo(-8,9);ctx.closePath();stroke('#fff',4);ctx.fill();ctx.restore()
  }
  dlg.querySelector('#here').hidden=!here
- dlg.querySelector('#hint').textContent=i===2?'Нажмите на название, чтобы войти или выйти во двор.':'Метки с «+» увеличивают карту. Остальные ведут к входу.'
+ dlg.querySelector('#hint').textContent=i===2?'Выберите цель для пешей прогулки или переноса.':'Метки с «+» увеличивают карту. Выберите место, чтобы дойти или перенестись.'
  }
  tabs.forEach((b,i)=>b.onclick=()=>draw(i))
  document.querySelector('#mapbtn').onclick=()=>{state().keys.clear();draw(0);dlg.showModal()}
@@ -66,7 +66,7 @@ export function atlas({houses,data,jump,visit,position,state}){
  if(hit[0]<14){hit[1].click();return}
  let [cx,cz,d]=frames[scale],x=(a-250)*d+cx,z=(c-280)*d+cz,{land}=state()
  let close=houses.map(h=>[h,Math.hypot(h.x-x,h.z-z)]).sort((a,b)=>a[1]-b[1])[0]
- if(close[1]<Math.min(27,8+d*2)){visit(close[0],true);dlg.close();return}
+ if(close[1]<Math.min(27,8+d*2)){dlg.close();choose(close[0],close[0].i,close[0].name,()=>visit(close[0],true));return}
  for(let i=0;i<350;i++){
  let u=x+Math.sqrt(i)*1.6*Math.cos(i*2.4),v=z+Math.sqrt(i)*1.6*Math.sin(i*2.4),h=land.ground(u,v)
  if(h!==null&&!land.blocked(u,v,h)){position(u,v,Math.atan2(-62-v,24-u),0,4);dlg.close();return}

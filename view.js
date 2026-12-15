@@ -1,7 +1,8 @@
+import {guide} from './guide.mjs'
 import {atlas} from './atlas.mjs'
 import houses from './houses.json'
 import {locate,doorway} from './locations.mjs'
-import {meadow} from './meadow.mjs'
+import {meadow,soil} from './meadow.mjs'
 let grass
 import {Water} from 'three/addons/objects/Water.js'
 import * as T from 'three'
@@ -73,6 +74,7 @@ function list(kind){
  title.textContent=h.name
  meta.textContent=[h.district,h.accuracy,h.desc].filter(Boolean).join(' · ')
  row.append(title,meta)
+ let follow=document.createElement('button');follow.textContent='Пешком';follow.onclick=()=>{menu.close();navigation.house(h)};row.append(follow)
  for(let [label,out] of [['К входу',true],['Внутрь',false]]){
  let b=document.createElement('button');b.textContent=label;b.onclick=()=>{menu.close();visit(h,out)};row.append(b)}
  if(h.source){let a=document.createElement('a');a.textContent='Музей ↗';a.href=h.source;a.target='_blank';a.rel='noopener';row.append(a)}
@@ -96,6 +98,10 @@ function jump(i){
  o.update()
  }
 }
+const panel=$('#panel')
+$('#options').onclick=()=>{keys.clear();drag=null;panel.showModal()}
+panel.addEventListener('click',e=>{if(e.target.closest('button:not([data-close])'))panel.close()},true)
+panel.addEventListener('click',e=>{if(e.target===panel){let b=panel.getBoundingClientRect();if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)panel.close()}})
 buttons.forEach((b,i)=>b.onclick=()=>jump(i))
 o.addEventListener('change',()=>dirty=true)
 let flying=false,elapsed=0
@@ -146,7 +152,7 @@ function show(k){
 $('#prev').onclick=()=>show(selected-1);$('#next').onclick=()=>show(selected+1)
 $('#gallery').onclick=()=>show(art.findIndex(m=>m.userData.icon===(walk&&room()===2?105:97)))
 $('#about').onclick=()=>$('#info').showModal()
-document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.parentElement.close())
+document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close())
 function down(e){
  if(!walk)return
  canvas.setPointerCapture(e.pointerId)
@@ -172,20 +178,23 @@ for(let b of document.querySelectorAll('[data-k]')){
  b.onlostpointercapture=()=>keys.delete(b.dataset.k)
 }
 window.onkeydown=e=>{
- if(e.code==='Escape')stopFlight()
+ if(e.code==='Escape'&&!modal())stopFlight()
  if(modal()){keys.clear();if($('#art').open&&['ArrowRight','ArrowLeft'].includes(e.code))show(selected+(e.code==='ArrowRight'?1:-1));return}
+ if(e.code==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey){$('#mapbtn').click();return}
  if(!walk)return
  if(e.code.startsWith('Arrow'))e.preventDefault()
  keys.add(e.code)
 }
 window.onkeyup=e=>keys.delete(e.code)
 window.onblur=()=>{keys.clear();drag=null}
-atlas({houses,data,jump,visit,position,state:()=>({walk,p,heading,land,keys})})
+const navigation=guide({houses,data,jump,visit,state:()=>({walk,p,heading,bell})})
+atlas({houses,data,jump,visit,position,choose:navigation.choose,state:()=>({walk,p,heading,land,keys})})
 function context(){
  let k=room(),dist=(x,z)=>Math.hypot(x-p.x,z-p.z),m=!walk?'orbit':bell?'top':k===1?'a':k===2?'b':k===3?'tower':dist(10,-84)<12?'enterA':dist(25,-40.5)<8?'enterB':dist(15,-58)<7?'enterT':'walk'
  let near=walk&&locate(houses,p.x,p.z),upper=near&&p.y>near.h.y+2
  if(near)m='house'+near.h.i+(near.inside?(upper?'up':'in'):'out')
  if(m===mode)return;mode=m
+ $('#hud').hidden=m==='walk'
  $('#keys').hidden=$('#dot').hidden=!walk
  let floor=$('#floor')
  floor.hidden=!(near?.inside&&near.h.floors===2)
@@ -227,7 +236,7 @@ function frame(t){
  if(!dirty&&(t-painted<65||!water.visible||reduced.matches||modal()||document.hidden))return
  painted=t
  if(!reduced.matches)water.material.uniforms.time.value=t*.00058
- dirty=false;context()
+ dirty=false;context();navigation.update()
  let l=walk?0:o.getDistance(),indoors=walk&&(room()||locate(houses,p.x,p.z)?.inside)&&!bell
  grass(p.x,p.z,walk&&!indoors&&!bell,reduced.matches?0:t*.001)
  fill.intensity=indoors?(eve?2.45:3.05):(eve?1.28:1.88)
@@ -249,7 +258,7 @@ async function load(){
  model=(await new GLTFLoader().parseAsync(buf,'')).scene
  model.traverse(m=>{if(m.isMesh&&!m.userData.icon){m.castShadow=true;m.receiveShadow=true}})
  art=model.children.filter(m=>m.userData.icon).sort((a,b)=>a.userData.icon-b.userData.icon)
- land=world(model.children,houses);scene.add(model);grass=meadow(scene,land,houses,terrain)
+ soil(model);land=world(model.children,houses);scene.add(model);grass=meadow(scene,land,houses,terrain)
  jump(8);$('#status').remove();r.setAnimationLoop(frame)
 }
 load().catch(e=>$('#status').textContent=String(e))

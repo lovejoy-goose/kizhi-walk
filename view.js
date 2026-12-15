@@ -54,6 +54,7 @@ let model,land,art,dirty=true,walk=true,index=0,p={x:22,z:-84,y:2.95},heading=0,
 const room=()=>p.x>11.8&&p.x<36&&Math.abs(p.z+84)<(p.x<20?8:Math.abs(p.x-25)<3.18?10:5)?1:p.x>29.37&&p.x<52.3&&Math.abs(p.z+40.5)<4.35?2:Math.abs(p.x-15.2)<3.12&&Math.abs(p.z+57.8)<3.13?3:0
 function mark(i){index=i;buttons.forEach((b,k)=>b.classList.toggle('on',i===k));dirty=true}
 function position(x,z,a,h,i,y){
+ stopFlight();drag=null
  keys.clear();walk=true;o.enabled=false;cam.fov=73;cam.updateProjectionMatrix()
  p={x,z,y:y??land.level(x,z)};bell=i===2&&p.y>17;heading=a;pitch=h;mark(i)
 }
@@ -83,6 +84,7 @@ function list(kind){
 search.oninput=()=>list()
 for(let [id,kind] of [['mills','Мельница'],['homes','Дом'],['all','']])$('#'+id).onclick=()=>{search.value='';list(kind)}
 function jump(i){
+ stopFlight()
  if(i===9){keys.clear();search.value='';list();menu.showModal();return}
  if(i<5){
  let points=[[22,-84,0,.24],[41.4,-40.5,0,.153],[15.2,-60.28,Math.PI/2,.22],[-8,-62.25,0,.035],[6,-69,-1.23,.25]]
@@ -96,7 +98,35 @@ function jump(i){
 }
 buttons.forEach((b,i)=>b.onclick=()=>jump(i))
 o.addEventListener('change',()=>dirty=true)
-window.onresize=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(!walk)jump(index);dirty=true}
+let flying=false,elapsed=0
+const fly=$('#fly'),reverse=$('#reverse')
+try{reverse.checked=localStorage.getItem('kizhi-reverse')==='1'}catch{}
+function sense(){return reverse.checked?-1:1}
+o.rotateSpeed=sense()
+reverse.onchange=()=>{
+ o.rotateSpeed=sense()
+ try{localStorage.setItem('kizhi-reverse',reverse.checked?'1':'0')}catch{}
+}
+function stopFlight(){
+ if(!flying)return
+ flying=false;fly.textContent='Облёт';o.enabled=true;dirty=true
+}
+fly.onclick=()=>{
+ if(flying){stopFlight();return}
+ jump(8);keys.clear();elapsed=0;flying=true;fly.textContent='Стоп';o.enabled=false
+}
+canvas.addEventListener('pointerdown',stopFlight,true)
+canvas.addEventListener('wheel',stopFlight,{capture:true,passive:true})
+function flight(dt){
+ elapsed+=dt
+ let u=Math.min(1,elapsed/30),f=u*u*(3-2*u),a=-.33+f*2*Math.PI
+ let radius=(124-51*Math.sin(f*Math.PI))*Math.max(1,.93/cam.aspect)
+ o.target.set(25,14,-67)
+ cam.position.set(25-radius*Math.cos(a),3+42*Math.sin(Math.PI*f)**2+15*f,-67+radius*Math.sin(a))
+ cam.lookAt(o.target);dirty=true
+ if(u>=1)stopFlight()
+}
+window.onresize=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();if(!walk&&!flying)jump(index);dirty=true}
 window.onresize()
 const ray=new T.Raycaster(),pointer=new T.Vector2(),modal=()=>document.querySelector('dialog[open]')
 function show(k){
@@ -125,8 +155,8 @@ function down(e){
 canvas.onpointerdown=down
 canvas.onpointermove=e=>{
  if(!walk||!drag||e.pointerId!==drag.id)return
- heading=drag.a-(e.clientX-drag.x)*.005
- pitch=T.MathUtils.clamp(drag.h+(e.clientY-drag.y)*.005,-1.48,1.48);dirty=true
+ heading=drag.a+(e.clientX-drag.x)*.005*sense()
+ pitch=T.MathUtils.clamp(drag.h-(e.clientY-drag.y)*.005*sense(),-1.48,1.48);dirty=true
 }
 canvas.onpointerup=e=>{
  if(walk&&drag&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6&&(room()===1||room()===2)){
@@ -142,6 +172,7 @@ for(let b of document.querySelectorAll('[data-k]')){
  b.onlostpointercapture=()=>keys.delete(b.dataset.k)
 }
 window.onkeydown=e=>{
+ if(e.code==='Escape')stopFlight()
  if(modal()){keys.clear();if($('#art').open&&['ArrowRight','ArrowLeft'].includes(e.code))show(selected+(e.code==='ArrowRight'?1:-1));return}
  if(!walk)return
  if(e.code.startsWith('Arrow'))e.preventDefault()
@@ -178,7 +209,8 @@ function context(){
  $('#tip').textContent=!walk?'Вращайте мышью · приближайте колёсиком':bell?'Поверните камеру, чтобы осмотреть остров':k===1||k===2?'Нажмите на икону · WASD или стрелки — идти · тяните для обзора':'WASD или стрелки — идти · тяните для обзора · Shift — быстрее'
 }
 const active=(...s)=>+s.some(k=>keys.has(k))
-let last=0
+const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+let last=0,painted=0
 function frame(t){
  let dt=Math.min(.06,(t-last)*.001);last=t
  if(walk){
@@ -189,11 +221,15 @@ function frame(t){
  dirty=true
  }
  cam.position.set(p.x,p.y+eye,p.z);cam.rotation.set(pitch,-heading-Math.PI/2,0,'YXZ')
+ }else if(flying){
+ if(!modal()&&!document.hidden)flight(dt)
  }else {o.update();cam.position.y=Math.max(cam.position.y,(land.ground(cam.position.x,cam.position.z)??-4.3)+.65)}
- if(!dirty)return
+ if(!dirty&&(t-painted<65||!water.visible||reduced.matches||modal()||document.hidden))return
+ painted=t
+ if(!reduced.matches)water.material.uniforms.time.value=t*.00058
  dirty=false;context()
  let l=walk?0:o.getDistance(),indoors=walk&&(room()||locate(houses,p.x,p.z)?.inside)&&!bell
- grass(p.x,p.z,walk&&!indoors&&!bell)
+ grass(p.x,p.z,walk&&!indoors&&!bell,reduced.matches?0:t*.001)
  fill.intensity=indoors?(eve?2.45:3.05):(eve?1.28:1.88)
  scene.fog.density=.00052*Math.min(1,145/Math.max(1,l))
  let shadows=l<430&&Math.hypot(cam.position.x-26,cam.position.z+62)<500

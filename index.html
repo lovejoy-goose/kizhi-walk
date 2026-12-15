@@ -30,7 +30,7 @@ dialog img{max-width:100%;max-height:58vh;object-fit:contain;display:block;margi
 </style>
 <header><small>ОНЕЖСКОЕ ОЗЕРО</small><h1>Кижи</h1><div id="location"></div></header>
 <div id="ctrl"><button id="mapbtn">Карта</button><button id="light">Вечер</button><button id="about">Справка</button></div>
-<div id="hud"><button class="hot" id="action">Выйти</button><button id="floor" hidden></button><button id="gallery">Иконы</button></div>
+<div id="hud"><button class="hot" id="action">Выйти</button><button id="floor" hidden></button><button id="fly">Облёт</button><button id="gallery">Иконы</button></div>
 <nav><button>Преображенская</button><button>Покровская</button><button>Колокольня</button><button>У ворот</button><button>Пешком</button><button>С воды</button><button>Сверху</button><button>Остров</button><button>Фасад</button><button style="order:-1">Дома и мельницы</button></nav>
 <div id="keys"><button data-k="KeyW">↑</button><button data-k="KeyA">←</button><button data-k="KeyS">↓</button><button data-k="KeyD">→</button></div>
 <div id="tip"></div><div id="dot"></div>
@@ -43,10 +43,12 @@ dialog img{max-width:100%;max-height:58vh;object-fit:contain;display:block;margi
 <div id="chart"><canvas width="1000" height="1120" id="map"></canvas><div id="pins"></div></div>
 <div id="here">Красная стрелка — вы</div><div id="hint"></div></dialog>
 <dialog id="info"><h2>Кижи · Прогулка</h2>
+<p><label><input id="reverse" type="checkbox"> Обратное направление обзора</label></p>
+<p>По умолчанию тяните вправо, чтобы посмотреть вправо, и вверх, чтобы поднять взгляд. Во время облёта нажмите «Стоп» или коснитесь сцены для ручного управления.</p>
 <p>Идите клавишами WASD или стрелками. Удерживайте Shift для ускорения. Поворачивайтесь движением мыши с зажатой кнопкой или пальцем. Клавиши Q и E тоже поворачивают камеру. На экране есть кнопки движения.</p>
 <p>В Преображенскую поднимайтесь по боковой лестнице западного крыльца, на площадке поверните к двери. У Покровской вход с запада. В колокольне нажмите «На звонницу». Кнопки внизу переносят сразу внутрь. Для дальних прогулок выберите точку на карте. В режиме обзора объект можно вращать и приближать колёсиком.</p>
 <p>Нажмите на икону или откройте «Иконы». Для просмотра соседних работ используйте стрелки. В Преображенской размещены 102 изображения по <a href="https://site.kizhi.karelia.ru/journey/iconost/" target="_blank">схеме музея</a>. Точное место фрагмента царских врат условно. Пропуски не дорисованы. Верх и низ Покровского иконостаса совмещены по двум фотографиям разных лет, включая видимые на снимках пробелы.</p>
 <p>Модель приблизительная. Высоты, маршруты и размещение предметов не предназначены для реальной навигации. Переход на звонницу упрощён. В «Домах и мельницах» выберите крыльцо или интерьер. Этажи переключаются кнопкой. Планировки и предметы условны. Луговая трава появляется при ходьбе.</p>
 <p>Фотографии икон © Музей-заповедник «Кижи». Нижние ряды — <a href="https://commons.wikimedia.org/wiki/File:Kizhi_06-2017_img03_Intercession_Church_iconostasis.jpg" target="_blank">A.Savin, Wikipedia</a>, <a href="https://artlibre.org/licence/lal/en/" target="_blank">Free Art License</a>. Верхний ряд — <a href="https://commons.wikimedia.org/wiki/File:Kishi_summer_church_interior.jpg" target="_blank">MatthiasKabel</a>, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank">CC BY-SA 3.0</a>. Кадрирование выполнено координатами текстуры. Для фрагментов сохраняются лицензии оригиналов.</p><p>produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. Neither the Licensor nor the entities in charge of the Copernicus programme or delivery of Copernicus data may be held liable for any aspect of Copernicus WorldDEM-30. These obligations apply to subsequent users.
 </p><button data-close>Закрыть</button></dialog>
-<script src="./walk-2941c639a6.js"></script></html>
+<script src="./walk-bc06d6eeea.js"></script></html>
